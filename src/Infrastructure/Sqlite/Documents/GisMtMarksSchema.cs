@@ -94,6 +94,7 @@ public static class GisMtMarksSchema
         {
             var rows = context.GisMtMarks
                 .Where(isEmpty)
+                .OrderBy(row => row.Id)
                 .Take(BackfillBatchSize)
                 .ToList();
 

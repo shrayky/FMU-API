@@ -154,6 +154,7 @@ public static class GisMtJournalSchema
         {
             var rows = context.GisMtJournal
                 .Where(isEmpty)
+                .OrderBy(row => row.Id)
                 .Take(BackfillBatchSize)
                 .ToList();
 
@@ -189,6 +190,7 @@ public static class GisMtJournalSchema
         {
             var rows = context.GisMtJournal
                 .Where(row => row.SentAt == null)
+                .OrderBy(row => row.Id)
                 .Take(BackfillBatchSize)
                 .ToList();
 

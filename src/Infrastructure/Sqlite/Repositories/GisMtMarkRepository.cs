@@ -89,6 +89,8 @@ public class GisMtMarkRepository(
         var sold = await ExecuteSafetyDbOperation(
             async () => await _rows
                 .Where(row => row.InfoLoadedAt < olderThanUtc && row.Sold)
+                .OrderBy(row => row.InfoLoadedAt)
+                .ThenBy(row => row.Id)
                 .Take(limit)
                 .ToListAsync(),
             "GetExpiredForCleanupSold",
@@ -99,6 +101,8 @@ public class GisMtMarkRepository(
         var expired = await ExecuteSafetyDbOperation(
             async () => await _rows
                 .Where(row => row.InfoLoadedAt < olderThanUtc && row.ExpireDate != null && row.ExpireDate < nowUtc)
+                .OrderBy(row => row.InfoLoadedAt)
+                .ThenBy(row => row.Id)
                 .Take(limit)
                 .ToListAsync(),
             "GetExpiredForCleanupExpired",

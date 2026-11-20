@@ -90,6 +90,8 @@ public class MarkCheckingStatisticRepository(
         var rows = await ExecuteSafetyDbOperation(
             async () => await _rows
                 .Where(row => row.CheckDate >= fromDate && row.CheckDate <= toDate)
+                .OrderByDescending(row => row.CheckDate)
+                .ThenBy(row => row.Id)
                 .Take(QueryLimit())
                 .ToListAsync(),
             "CheckStatisticsByDays",
@@ -114,6 +116,8 @@ public class MarkCheckingStatisticRepository(
         var rows = await ExecuteSafetyDbOperation(
             async () => await _rows
                 .Where(row => row.CheckDay == day)
+                .OrderByDescending(row => row.CheckDate)
+                .ThenBy(row => row.Id)
                 .Take(QueryLimit())
                 .ToListAsync(),
             "CheckStatisticsByDay",
@@ -138,6 +142,7 @@ public class MarkCheckingStatisticRepository(
         {
             var rows = await _rows
                 .Where(row => row.CheckDate <= dateToCutStorage)
+                .OrderBy(row => row.Id)
                 .Take(DeleteBatchSize)
                 .ToListAsync(stoppingToken);
 
@@ -169,7 +174,10 @@ public class MarkCheckingStatisticRepository(
 
         while (!cancellationToken.IsCancellationRequested)
         {
-            var rows = await _rows.Take(DeleteBatchSize).ToListAsync(cancellationToken);
+            var rows = await _rows
+                .OrderBy(row => row.Id)
+                .Take(DeleteBatchSize)
+                .ToListAsync(cancellationToken);
 
             if (rows.Count == 0)
                 break;
