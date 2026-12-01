@@ -23,7 +23,7 @@ public class GisMtModInfo
 /// </summary>
 public class GisMtModsResponse
 {
-    [JsonPropertyName("mods")]
+    [JsonPropertyName("result")]
     public List<GisMtModInfo> Mods { get; set; } = [];
 
     [JsonPropertyName("nextPage")]

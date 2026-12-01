@@ -10,16 +10,22 @@ public class GisMtModsResponseTests
     {
         var response = GisMtModsResponse.Parse("""
             {
-              "mods": [
-                { "address": "г. Москва, ул. Ленина, 1", "fiasId": "fias-1", "kpp": "246401001" }
+              "result": [
+                {
+                  "address": "край Красноярский, г. Красноярск, ул. 60 лет Октября, д 34",
+                  "fiasId": "fias-1",
+                  "inn": "246109570307",
+                  "productGroups": ["milk"]
+                }
               ],
+              "total": 32,
               "nextPage": true
             }
             """);
 
         Assert.True(response.NextPage);
         var place = Assert.Single(response.Mods);
-        Assert.Equal("246401001", place.Kpp);
+        Assert.Equal("край Красноярский, г. Красноярск, ул. 60 лет Октября, д 34", place.Address);
         Assert.Equal("fias-1", place.FiasId);
     }
 
