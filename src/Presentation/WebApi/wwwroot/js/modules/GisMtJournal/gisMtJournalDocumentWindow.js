@@ -32,6 +32,14 @@ const STATUS_LABELS = {
 
 const escape = (value) => webix.template.escape(String(value ?? ""));
 
+// Дата из API приходит как YYYY-MM-DD: разбираем её как календарную, без сдвига часовым поясом.
+const formatDate = (value) => {
+    const text = String(value ?? "").trim();
+    const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+
+    return parts ? `${parts[3]}.${parts[2]}.${parts[1]}` : text;
+};
+
 export default function openGisMtJournalDocument({ id, onChanged, onEdit }) {
     const existing = $$(WINDOW_ID);
 
@@ -119,14 +127,15 @@ export default function openGisMtJournalDocument({ id, onChanged, onEdit }) {
 
     const linesColumns = (document) => {
         if (isReceipt(document)) {
+            // Колонок «Марка» и «GTIN» здесь нет: GTIN — часть КИ, а у марок из остатков марка совпадает с КИ.
             const columns = [
-                { id: "mark", header: [{ text: "Марка" }, { content: "textFilter" }], fillspace: 2, template: obj => escape(obj.mark) },
-                { id: "productName", header: "Название", fillspace: 2, template: obj => escape(obj.productName) },
-                { id: "cis", header: [{ text: "КИ" }, { content: "textFilter" }], fillspace: 2, template: obj => escape(obj.cis) },
-                { id: "gtin", header: "GTIN", width: 150, template: obj => escape(obj.gtin) }
+                { id: "productName", header: "Название", fillspace: 3, template: obj => escape(obj.productName) },
+                { id: "cis", header: [{ text: "КИ" }, { content: "textFilter" }], fillspace: 2, template: obj => escape(obj.cis) }
             ];
 
-            if (!isExpiration(document)) {
+            if (isExpiration(document)) {
+                columns.push({ id: "expireDate", header: "Срок годности", width: 140, template: obj => escape(obj.expireDate) });
+            } else {
                 columns.push(
                     { id: "quantity", header: "Кол-во, кг", width: 100 },
                     { id: "price", header: "Цена, ₽/кг", width: 110 },
@@ -151,6 +160,7 @@ export default function openGisMtJournalDocument({ id, onChanged, onEdit }) {
         quantity: line.quantityKg == null ? "" : Number(line.quantityKg).toFixed(3),
         price: line.pricePerKg == null ? "" : Number(line.pricePerKg).toFixed(2),
         amount: line.amountKop == null ? "" : (line.amountKop / 100).toFixed(2),
+        expireDate: formatDate(line.expireDate),
         connectDate: line.connectDate ?? ""
     }));
 

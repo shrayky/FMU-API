@@ -293,8 +293,14 @@ public class GisMtReceiptService : IGisMtReceiptService
 
         foreach (var line in lines)
         {
-            if (details.TryGetValue(line.Cis, out var detail) && !string.IsNullOrWhiteSpace(detail.ProductName))
+            if (!details.TryGetValue(line.Cis, out var detail))
+                continue;
+
+            if (!string.IsNullOrWhiteSpace(detail.ProductName))
                 line.ProductName = detail.ProductName;
+
+            if (GisMtMarkMapper.ParseExpireDate(detail) is { } expireDate)
+                line.ExpireDate = DateOnly.FromDateTime(expireDate);
         }
 
         ApplyExpirationValues(lines, marks);
@@ -783,7 +789,8 @@ public class GisMtReceiptService : IGisMtReceiptService
             {
                 Mark = mark,
                 Cis = cis,
-                Gtin = gtin
+                Gtin = gtin,
+                ExpireDate = item.ExpireDate is { } expireDate ? DateOnly.FromDateTime(expireDate) : null
             });
         }
 

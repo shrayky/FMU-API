@@ -95,7 +95,10 @@ public static class GisMtMarkMapper
         return sold && !wasSold;
     }
 
-    private static DateTime? ParseExpireDate(CisInfoData info)
+    /// <summary>
+    /// Срок годности из сведений КИ: поле expireDate, иначе expirationDate словом или числом.
+    /// </summary>
+    public static DateTime? ParseExpireDate(CisInfoData info)
     {
         if (info.ExpireDate.HasValue)
             return info.ExpireDate;

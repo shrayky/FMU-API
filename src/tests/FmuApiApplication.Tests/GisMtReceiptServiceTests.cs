@@ -149,6 +149,29 @@ public class GisMtReceiptServiceTests
     }
 
     [Fact]
+    public async Task Истечение_срока_с_ТСД_берёт_срок_годности_из_сведений_КИ()
+    {
+        var repository = new FakeJournalRepository();
+        var service = GisMtTestData.ReceiptService(
+            repository,
+            new Dictionary<string, int> { [MarkWithWeightCis] = 500 },
+            250m,
+            productGroups: new Dictionary<string, string> { [MarkWithWeightCis] = "milk" },
+            expireDates: new Dictionary<string, DateTime>
+            {
+                [MarkWithWeightCis] = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc)
+            });
+
+        var result = await service.CreateWithValues(
+            "2464122182",
+            [new GisMtReceiptMark(MarkWithWeight)],
+            "EXPIRATION");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new DateOnly(2026, 11, 1), Assert.Single(result.Value.Document.Lines).ExpireDate);
+    }
+
+    [Fact]
     public async Task Печатная_группа_выбирает_КПП_при_одном_ИНН()
     {
         var parameters = GisMtTestData.Parameters();
@@ -446,6 +469,41 @@ public class GisMtReceiptServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("water", result.Value.Document.ProductGroup);
+    }
+
+    [Fact]
+    public async Task Списание_по_сроку_годности_сохраняет_срок_годности_строки()
+    {
+        var repository = new FakeJournalRepository();
+        var service = GisMtTestData.ReceiptService(repository, [], null);
+
+        var result = await service.CreateExpiration(
+            "2464122182",
+            "milk",
+            [
+                new GisMtExpiredLine(
+                    "sgtin-1",
+                    "0104603334003509215DRAreEJwtMz",
+                    new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc))
+            ]);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new DateOnly(2026, 11, 1), Assert.Single(result.Value.Document.Lines).ExpireDate);
+    }
+
+    [Fact]
+    public async Task Срок_годности_строки_без_даты_остаётся_пустым()
+    {
+        var repository = new FakeJournalRepository();
+        var service = GisMtTestData.ReceiptService(repository, [], null);
+
+        var result = await service.CreateExpiration(
+            "2464122182",
+            "milk",
+            [new GisMtExpiredLine("sgtin-1", "0104603334003509215DRAreEJwtMz")]);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(Assert.Single(result.Value.Document.Lines).ExpireDate);
     }
 
     [Fact]

@@ -405,7 +405,7 @@ public class GisMtJournalController : ControllerBase
     }
 
     private static List<GisMtExpiredLine> ToExpiredLines(IEnumerable<ExpiredLineRequest> lines) => lines
-        .Select(line => new GisMtExpiredLine(line.Mark ?? string.Empty, line.Cis ?? string.Empty))
+        .Select(line => new GisMtExpiredLine(line.Mark ?? string.Empty, line.Cis ?? string.Empty, line.ExpireDate))
         .ToList();
 
     private static List<GisMtReceiptMark> ToReceiptMarks(CreateReceiptRequest request)
@@ -442,7 +442,7 @@ public class GisMtJournalController : ControllerBase
 
     public record CreateExpiredReceiptRequest(string? Inn, string? ProductGroup, List<ExpiredLineRequest>? Lines);
 
-    public record ExpiredLineRequest(string? Mark, string? Cis);
+    public record ExpiredLineRequest(string? Mark, string? Cis, DateTime? ExpireDate);
 
     public record FillExpiredRequest(string? Inn, string? ProductGroup);
 }

@@ -15,6 +15,11 @@ public class GisMtJournalLine
 
     public DateOnly? ConnectDate { get; set; }
 
+    /// <summary>
+    /// Срок годности марки на момент создания акта: у списания по истечении срока годности.
+    /// </summary>
+    public DateOnly? ExpireDate { get; set; }
+
     public decimal? PricePerKg { get; set; }
 
     public decimal? QuantityKg { get; set; }

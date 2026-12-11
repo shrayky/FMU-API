@@ -14,7 +14,8 @@ public record GisMtExpiredMark(
 /// </summary>
 public record GisMtExpiredLine(
     string Mark,
-    string Cis);
+    string Cis,
+    DateTime? ExpireDate = null);
 
 /// <summary>
 /// Подбор просроченных марок: сами марки и сколько упаковок отброшено.

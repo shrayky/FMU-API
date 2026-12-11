@@ -25,13 +25,12 @@ const TITLES = {
     [REASON_EXPIRATION]: "Списание по истечении срока годности"
 };
 
+// Срок годности приходит датой или моментом: берём календарную дату без сдвига часовым поясом.
 const formatDate = (value) => {
-    if (!value)
-        return "";
+    const text = String(value ?? "").trim();
+    const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
 
-    const date = new Date(value);
-
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+    return parts ? `${parts[3]}.${parts[2]}.${parts[1]}` : text;
 };
 
 export default function openGisMtJournalReceipt(options = {}) {
@@ -442,7 +441,11 @@ export default function openGisMtJournalReceipt(options = {}) {
                 : `${JOURNAL_URL}/receipt`);
 
         const payload = expiration
-            ? { inn: organisation, productGroup, lines: lines.map(line => ({ mark: line.mark, cis: line.cis })) }
+            ? {
+                inn: organisation,
+                productGroup,
+                lines: lines.map(line => ({ mark: line.mark, cis: line.cis, expireDate: line.expireDate ?? null }))
+            }
             : {
                 inn: organisation,
                 marks: lines.map(line => line.mark),
@@ -796,7 +799,7 @@ export default function openGisMtJournalReceipt(options = {}) {
                     quantityKg: line.quantityKg ?? null,
                     pricePerKg: line.pricePerKg ?? null,
                     amountKop: line.amountKop ?? null,
-                    expireDate: null,
+                    expireDate: line.expireDate ?? null,
                     error: ""
                 });
             });

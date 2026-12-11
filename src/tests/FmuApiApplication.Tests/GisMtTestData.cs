@@ -156,7 +156,8 @@ internal static class GisMtTestData
         string? aggregationFailure = null,
         Dictionary<string, string>? productGroups = null,
         List<string>? priceCalls = null,
-        Parameters? parameters = null)
+        Parameters? parameters = null,
+        Dictionary<string, DateTime>? expireDates = null)
     {
         parameters ??= Parameters();
         var markRepository = marks ?? new FakeMarksRepository();
@@ -166,7 +167,7 @@ internal static class GisMtTestData
             new FakeParameters(parameters),
             TokenState(),
             MarkParser(),
-            new FakeCisesClient(weights, packageTypes, productGroups),
+            new FakeCisesClient(weights, packageTypes, productGroups, expireDates),
             new FakeSprTFactory(price, priceCalls),
             JournalService(repository, new FakeSigner(), new FakeLkClient(), parameters, markRepository),
             markRepository,
@@ -502,8 +503,12 @@ internal sealed class FakeLkClient(string? failure = null, Exception? exception 
 internal sealed class FakeCisesClient(
     Dictionary<string, int> weights,
     Dictionary<string, string>? packageTypes = null,
-    Dictionary<string, string>? productGroups = null) : IGisMtCisesClient
+    Dictionary<string, string>? productGroups = null,
+    Dictionary<string, DateTime>? expireDates = null) : IGisMtCisesClient
 {
+    private DateTime? ExpireDateOf(string cis) =>
+        expireDates is not null && expireDates.TryGetValue(cis, out var expireDate) ? expireDate : null;
+
     public Task<Result<List<CisInfoResponseItem>>> CisesInfo(
         string token,
         IReadOnlyList<string> cises,
@@ -521,7 +526,8 @@ internal sealed class FakeCisesClient(
                     ProductName = "Молоко пастеризованное 3,2%",
                     ProductWeightGr = weights[cis],
                     PackageType = packageTypes?.GetValueOrDefault(cis),
-                    ProductGroup = productGroups?.GetValueOrDefault(cis)
+                    ProductGroup = productGroups?.GetValueOrDefault(cis),
+                    ExpireDate = ExpireDateOf(cis)
                 }
             })
             .ToList();
