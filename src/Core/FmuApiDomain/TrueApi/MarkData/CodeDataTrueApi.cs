@@ -108,21 +108,10 @@ public class CodeDataTrueApi
 
     public bool InGroup(string ignoreVerificationErrorForTrueApiGroups)
     {
-        var ignoredCodes = ignoreVerificationErrorForTrueApiGroups.Split(" ");
-
         if (GroupIds == null)
             return false;
 
-        foreach (int groupCode in GroupIds)
-        {
-            foreach (string ignoredCode in ignoredCodes)
-            {
-                if (ignoredCode == groupCode.ToString())
-                    return true;
-            }
-        }
-
-        return false;
+        return GroupIds.Any(groupId => TrueApiGroupList.Contains(ignoreVerificationErrorForTrueApiGroups, groupId));
     }
 
     public string MarkErrorDescription()

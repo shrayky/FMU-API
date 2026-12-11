@@ -429,18 +429,31 @@ public class Mark : IMark
 
     private bool ResetErrorFields()
     {
-        if (string.IsNullOrEmpty(_configuration.SaleControlConfig.IgnoreVerificationErrorForTrueApiGroups))
+        var ignoredGroups = _configuration.SaleControlConfig.IgnoreVerificationErrorForTrueApiGroups;
+
+        if (string.IsNullOrEmpty(ignoredGroups))
             return false;
 
         var markData = _lastCheckResult.TrueMarkData.MarkData();
 
-        if (!markData.Empty && markData.InGroup(_configuration.SaleControlConfig.IgnoreVerificationErrorForTrueApiGroups))
-        {
-            markData.ResetErrorFields(false);
-            return true;
-        }
+        if (markData.Empty)
+            return false;
 
-        return false;
+        var groupIsIgnored = markData.InGroup(ignoredGroups);
+
+        // Off-line проверка не всегда возвращает коды групп марки: группу товара берём из базы (каталог GTIN).
+        if (!groupIsIgnored && markData.GroupIds is null or { Count: 0 })
+            groupIsIgnored = TrueApiGroupList.Contains(ignoredGroups, TrueApiGroupId);
+
+        if (!groupIsIgnored)
+            return false;
+
+        _logger.LogInformation("Марка {Code}: ошибки проверки Честного знака игнорируются для товарной группы {GroupId}",
+            Code,
+            markData.GroupIds?.FirstOrDefault() ?? TrueApiGroupId);
+
+        markData.ResetErrorFields(false);
+        return true;
     }
 
 }
