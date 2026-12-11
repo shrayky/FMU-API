@@ -37,7 +37,7 @@ public class GisMtModsClient : IGisMtModsClient
         {
             using var client = _httpClientFactory.CreateClient(GisMtTrueApiHttp.HttpClientName);
 
-            for (var page = 1; page <= MaxPages; page++)
+            for (var page = 0; page <= MaxPages; page++)
             {
                 var url = $"{GisMtTrueApiHttp.BaseUrl}{ModsListPath}?inns={Uri.EscapeDataString(inn.Trim())}&page={page}";
 
