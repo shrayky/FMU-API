@@ -144,7 +144,12 @@ public class Mark : IMark
             _lastCheckResult.FmuAnswer.OfflineRegime = true;
 
         if (_lastCheckResult.FmuAnswer.OfflineRegime)
+        {
             await ApplyGisMtExpireDateIfMissing();
+
+            // ЛМ ЧЗ отдаёт smp для всех групп: убираем его там, где проверка ЕМЦ отключена
+            ClearSmpForGroupsWithoutCheck();
+        }
 
         var validationResult = await ValidateMarkData(operation);
 
@@ -355,6 +360,32 @@ public class Mark : IMark
             "Срок годности марки {Code} подставлен из остатков ГИС МТ: {ExpireDate}",
             Code,
             expireDate);
+    }
+
+    private void ClearSmpForGroupsWithoutCheck()
+    {
+        foreach (var code in _lastCheckResult.TrueMarkData.Codes)
+        {
+            if (code.Smp is null)
+                continue;
+
+            var groupId = code.GroupIds is { Count: > 0 }
+                ? code.GroupIds[0]
+                : TrueApiGroupId;
+
+            if (groupId <= 0 && AtolItemType <= 0)
+                continue;
+
+            if (_productGroupResolver.ShouldCheckSmp(AtolItemType, groupId))
+                continue;
+
+            _logger.LogInformation(
+                "Марка {Code}: smp убран из ответа локального модуля, для группы {GroupId} проверка ЕМЦ отключена",
+                Code,
+                groupId);
+
+            code.Smp = null;
+        }
     }
 
     private bool ResolveShouldHaveExpireDate()

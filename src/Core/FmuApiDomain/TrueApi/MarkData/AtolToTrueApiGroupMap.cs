@@ -55,10 +55,11 @@ public static class AtolToTrueApiGroupMap
         };
 
     /// <summary>
-    /// ЕМЦ (smp) по умолчанию проверяется у табака (3) и никотиносодержащей продукции (16).
+    /// ЕМЦ (smp) по умолчанию проверяется только у табачной продукции (3):
+    /// Честный знак возвращает smp только для этой товарной группы.
     /// </summary>
     public static bool DefaultCheckSmp(int trueApiGroupId)
-        => trueApiGroupId == TrueApiGroup.Tobaco || trueApiGroupId == TrueApiGroup.Ncp;
+        => trueApiGroupId == TrueApiGroup.Tobaco;
 
     public static bool DefaultCheckMrp(int trueApiGroupId)
         => trueApiGroupId == TrueApiGroup.Tobaco;

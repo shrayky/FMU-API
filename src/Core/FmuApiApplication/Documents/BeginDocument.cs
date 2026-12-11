@@ -85,7 +85,7 @@ public class BeginDocument : IFrontolDocumentService
 
                 var sellPrice = (int)Math.Round(position.ProductPrice == 0 ? position.Total_price * 100 : position.ProductPrice * 100);
 
-                // проверка ЕМЦ (smp) только для групп с признаком CheckSmp (по умолчанию ТГ 3 и 16)
+                // Проверка ЕМЦ (smp) только для групп с признаком CheckSmp (по умолчанию ТГ 3 - табак)
                 if (markData.Smp != null && ProductGroupResolver.ShouldCheckSmp(mark.AtolItemType, groupId))
                 {
                     var minPrice = minimalPriceFromSettings > markData.Smp ? minimalPriceFromSettings : markData.Smp;
