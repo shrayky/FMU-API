@@ -59,10 +59,10 @@ public class FmuPacketTrapper : IFmuPacketTrapper
 
         var checkResult = $"{fmuAnswer.Truemark_response.ReqId} {fmuAnswer.Truemark_response.ReqTimestamp}";
 
-        return await SaveResultToFile(checkResult, markCode);
+        return await SaveResultToFile(checkResult, SanitizeMarkFileName(markCode));
     }
 
-    private async Task<Result<string>> SaveResultToFile(string checkResult, string markCode)
+    private async Task<Result<string>> SaveResultToFile(string checkResult, string markFileName)
     {
         string fileName;
 
@@ -78,7 +78,7 @@ public class FmuPacketTrapper : IFmuPacketTrapper
                 return Result.Failure<string>(err);
             }
 
-            fileName = Path.Combine(_folderPath, string.Concat(markCode, ".txt"));
+            fileName = Path.Combine(_folderPath, string.Concat(markFileName, ".txt"));
 
             StreamWriter file = new(fileName, false);
             await file.WriteAsync(checkResult);
@@ -86,9 +86,13 @@ public class FmuPacketTrapper : IFmuPacketTrapper
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex.Message);
             return Result.Failure<string>(ex.Message);
         }
 
         return Result.Success(fileName);
     }
+
+    private static string SanitizeMarkFileName(string markCode)
+        => markCode.Replace('/', '_').Replace('\\', '_');
 }
