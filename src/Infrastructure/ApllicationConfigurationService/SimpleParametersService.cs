@@ -215,6 +215,9 @@ public class SimpleParametersService : IParametersService
         if (settings.AppVersion == 12 && settings.Assembly < 2)
             settings = MigrationTo12_2.DoMigration(settings);
 
+        if (settings.AppVersion == 12 && settings.Assembly < 5)
+            settings = MigrationTo12_5.DoMigration(settings);
+
         settings.AppVersion = ApplicationInformation.AppVersion;
 
         SaveConfiguration(settings, true);

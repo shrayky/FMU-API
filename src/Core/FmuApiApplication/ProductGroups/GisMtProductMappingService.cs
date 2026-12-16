@@ -17,13 +17,33 @@ public class GisMtProductMappingService(
 {
     private readonly IParametersService _parametersService = parametersService;
 
-    public Task<List<GisMtProductMapping>> List()
+    public async Task<List<GisMtProductMapping>> List()
     {
-        var mappings = ResolveMappings(_parametersService.Current())
+        var parameters = await _parametersService.CurrentAsync();
+        var changed = EnsureSeeded(parameters);
+
+        if (changed)
+            await _parametersService.UpdateAsync(parameters);
+
+        return parameters.GisMtProductMappings
             .OrderBy(item => item.AtolCode)
             .ToList();
+    }
 
-        return Task.FromResult(mappings);
+    public Task<List<GisMtProductMapping>> ListDefaults()
+        => Task.FromResult(AtolToTrueApiGroupMap.CopyDefaults()
+            .OrderBy(item => item.AtolCode)
+            .ToList());
+
+    public async Task<List<GisMtProductMapping>> FillDefaults()
+    {
+        var parameters = await _parametersService.CurrentAsync();
+        parameters.GisMtProductMappings = AtolToTrueApiGroupMap.CopyDefaults();
+        await _parametersService.UpdateAsync(parameters);
+
+        return parameters.GisMtProductMappings
+            .OrderBy(item => item.AtolCode)
+            .ToList();
     }
 
     public async Task<bool> Save(GisMtProductMapping mapping)
@@ -75,19 +95,14 @@ public class GisMtProductMappingService(
     }
 
     /// <summary>
-    /// Если маппинг ещё не записан в конфиг — заполняет дефолтами.
+    /// Пустой список — полные дефолты. Удалённые строки не возвращаются (см. миграцию 12.5).
     /// </summary>
-    private static void EnsureSeeded(Parameters parameters)
+    private static bool EnsureSeeded(Parameters parameters)
     {
-        if (parameters.GisMtProductMappings.Count == 0)
-            parameters.GisMtProductMappings = AtolToTrueApiGroupMap.CopyDefaults();
-    }
+        if (parameters.GisMtProductMappings.Count > 0)
+            return false;
 
-    /// <summary>
-    /// Возвращает маппинг из конфига или дефолты, если список пуст.
-    /// </summary>
-    private static List<GisMtProductMapping> ResolveMappings(Parameters parameters)
-        => parameters.GisMtProductMappings.Count > 0
-            ? parameters.GisMtProductMappings
-            : AtolToTrueApiGroupMap.CopyDefaults();
+        parameters.GisMtProductMappings = AtolToTrueApiGroupMap.CopyDefaults();
+        return true;
+    }
 }

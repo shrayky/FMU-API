@@ -17,6 +17,18 @@ public class ProductGroupsController(
         return Ok(await mappingService.List());
     }
 
+    [HttpGet("mapping/defaults")]
+    public async Task<IActionResult> MappingDefaults()
+    {
+        return Ok(await mappingService.ListDefaults());
+    }
+
+    [HttpPost("mapping/fill-defaults")]
+    public async Task<IActionResult> FillMappingDefaults()
+    {
+        return Ok(await mappingService.FillDefaults());
+    }
+
     [HttpPut("mapping")]
     public async Task<IActionResult> SaveMapping([FromBody] GisMtProductMapping mapping)
     {

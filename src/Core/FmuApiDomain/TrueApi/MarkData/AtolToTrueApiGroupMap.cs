@@ -12,6 +12,20 @@ public static class AtolToTrueApiGroupMap
     /// </summary>
     public const int DraftBeerAtolCode = 18;
 
+    private static readonly HashSet<int> ExpireDateGroups =
+    [
+        TrueApiGroup.Milk,
+        TrueApiGroup.Water,
+        TrueApiGroup.Beer,
+        TrueApiGroup.Petfood,
+        TrueApiGroup.Seafood,
+        TrueApiGroup.Meat,
+        TrueApiGroup.Conserve,
+        TrueApiGroup.Vegetableoil,
+        TrueApiGroup.Grocery,
+        TrueApiGroup.Sweets
+    ];
+
     public static IReadOnlyDictionary<int, GisMtProductMapping> Defaults { get; } =
         new Dictionary<int, GisMtProductMapping>
         {
@@ -51,21 +65,30 @@ public static class AtolToTrueApiGroupMap
             [38] = Create(38, TrueApiGroup.Softdrinks, "Растворимые напитки"),
             [39] = Create(39, TrueApiGroup.Sweets, "Сладости"),
             [40] = Create(40, TrueApiGroup.Construction, "Стройматериалы"),
-            [42] = Create(42, TrueApiGroup.Meat, "Мясные изделия")
+            [42] = Create(42, TrueApiGroup.Meat, "Мясные изделия"),
+            [43] = Create(43, TrueApiGroup.Radio, "Радиоэлектронная продукция"),
+            [44] = Create(44, TrueApiGroup.Gadgets, "Радиоэлектронная продукция. Ноутбуки и смартфоны")
         };
 
     /// <summary>
-    /// ЕМЦ (smp) по умолчанию проверяется только у табачной продукции (3):
-    /// Честный знак возвращает smp только для этой товарной группы.
+    /// ЕМЦ по умолчанию у табака (3), OTP (12) и NCP (16): у этих групп есть минимальная цена.
     /// </summary>
     public static bool DefaultCheckSmp(int trueApiGroupId)
-        => trueApiGroupId == TrueApiGroup.Tobaco;
+        => trueApiGroupId == TrueApiGroup.Tobaco
+            || trueApiGroupId == TrueApiGroup.Otp
+            || trueApiGroupId == TrueApiGroup.Ncp;
 
     public static bool DefaultCheckMrp(int trueApiGroupId)
         => trueApiGroupId == TrueApiGroup.Tobaco;
 
+    public static bool DefaultHaveExpireDate(int trueApiGroupId)
+        => ExpireDateGroups.Contains(trueApiGroupId);
+
+    public static bool DefaultForbidSaleByExpireDate(int trueApiGroupId)
+        => ExpireDateGroups.Contains(trueApiGroupId);
+
     /// <summary>
-    /// Создаёт запись маппинга с признаком ЕМЦ по коду Честного знака.
+    /// Создаёт запись маппинга с признаками контроля по коду Честного знака.
     /// </summary>
     public static GisMtProductMapping Create(int atolCode, int trueApiGroupId, string name)
         => new()
@@ -76,8 +99,8 @@ public static class AtolToTrueApiGroupMap
             CheckSmp = DefaultCheckSmp(trueApiGroupId),
             CheckMrp = DefaultCheckMrp(trueApiGroupId),
             CheckExpireDate = false,
-            HaveExpireDate = false,
-            ForbidSaleByExpireDate = false
+            HaveExpireDate = DefaultHaveExpireDate(trueApiGroupId),
+            ForbidSaleByExpireDate = DefaultForbidSaleByExpireDate(trueApiGroupId)
         };
 
     /// <summary>
@@ -85,18 +108,33 @@ public static class AtolToTrueApiGroupMap
     /// </summary>
     public static List<GisMtProductMapping> CopyDefaults()
         => Defaults.Values
-            .Select(item => new GisMtProductMapping
-            {
-                AtolCode = item.AtolCode,
-                TrueApiGroupId = item.TrueApiGroupId,
-                Name = item.Name,
-                CheckSmp = item.CheckSmp,
-                CheckMrp = item.CheckMrp,
-                CheckExpireDate = item.CheckExpireDate,
-                HaveExpireDate = item.HaveExpireDate,
-                ForbidSaleByExpireDate = item.ForbidSaleByExpireDate
-            })
+            .Select(Clone)
             .ToList();
+
+    /// <summary>
+    /// Дописывает отсутствующие дефолтные строки, существующие не меняет.
+    /// </summary>
+    public static bool AppendMissing(List<GisMtProductMapping> mappings)
+    {
+        var taken = new HashSet<int>();
+        foreach (var item in mappings)
+        {
+            if (item.AtolCode > 0)
+                taken.Add(item.AtolCode);
+        }
+
+        var added = false;
+        foreach (var item in CopyDefaults())
+        {
+            if (!taken.Add(item.AtolCode))
+                continue;
+
+            mappings.Add(item);
+            added = true;
+        }
+
+        return added;
+    }
 
     public static int? ToTrueApiGroup(int atolCode)
     {
@@ -105,4 +143,17 @@ public static class AtolToTrueApiGroupMap
 
         return null;
     }
+
+    private static GisMtProductMapping Clone(GisMtProductMapping item)
+        => new()
+        {
+            AtolCode = item.AtolCode,
+            TrueApiGroupId = item.TrueApiGroupId,
+            Name = item.Name,
+            CheckSmp = item.CheckSmp,
+            CheckMrp = item.CheckMrp,
+            CheckExpireDate = item.CheckExpireDate,
+            HaveExpireDate = item.HaveExpireDate,
+            ForbidSaleByExpireDate = item.ForbidSaleByExpireDate
+        };
 }
