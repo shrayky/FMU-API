@@ -20,5 +20,9 @@ namespace FmuApiDomain.Mark.Interfaces
         Task<DateTime?> ExpireDateFromGisMtStock(string sGtin);
 
         Task<int> KegVolume(string sGtin);
+
+        Task<MarkLocalStatus> LocalStatus(string markCode);
+
+        Task<Result> ReturnToSale(string inn, string markCode);
     }
 }

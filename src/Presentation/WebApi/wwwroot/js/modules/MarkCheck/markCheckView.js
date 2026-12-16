@@ -3,7 +3,13 @@ import { ServerAdres } from '../../utils/net.js';
 import { ScannerWedge } from '../../utils/scannerWedge.js';
 import { ClipboardMarkWatcher } from '../../utils/clipboardMarkWatcher.js';
 import { isMobileScanMode } from '../../utils/device.js';
-import { buildMarkCardsHtml, buildCheckingHtml, buildScanHintHtml, ensureMarkCheckStyles } from './markCheckCards.js';
+import {
+    buildMarkCardsHtml,
+    buildCheckingHtml,
+    buildScanHintHtml,
+    canReturnToSale,
+    ensureMarkCheckStyles
+} from './markCheckCards.js';
 
 class MarkCheckView {
     constructor(id) {
@@ -11,16 +17,19 @@ class MarkCheckView {
         this.id = id;
         this.apiAddress = "/api/fmu/document";
         this.trueApiAddress = "/api/ts/cises/info";
+        this.localStatusAddress = "/api/marks/local-status";
+        this.returnToSaleAddress = "/api/marks/return-to-sale";
         this.isMobile = isMobileScanMode();
 
         this.LABELS = {
             formTitle: this.isMobile ? "Проверка марки" : "FMU-API: Проверка маркировки",
-            innLabel: "ИНН организации",
-            innPlaceholder: "Введите ИНН",
+            innLabel: "Организация",
+            innPlaceholder: "Выберите организацию",
             markLabel: "Штрихкод маркировки",
             markPlaceholder: "Введите или вставьте штрихкод маркировки",
             scanHint: "Сканируйте марку",
             checkButton: "Проверить",
+            returnToSale: "Вернуть в продажу",
             checking: "Проверка…",
             noResponse: "Нет данных",
             showJson: "Показать JSON",
@@ -31,14 +40,19 @@ class MarkCheckView {
             innInput: "innInput",
             markInput: "markInput",
             checkButton: "checkButton",
+            returnToSaleButton: "returnToSaleButton",
             markCards: "markCards",
             jsonToggle: "jsonToggle",
             jsonResponse: "jsonResponse"
         };
 
         this.lastResponse = null;
+        this.lastLocalStatus = null;
         this.defaultInn = "";
+        this.organisationOptions = [];
         this._checking = false;
+        this._returning = false;
+        this._lastCheckedMark = "";
         this._autoCheckTimer = null;
         this._idleCheckMs = this.isMobile ? 400 : 300;
         this._rawMark = "";
@@ -72,21 +86,63 @@ class MarkCheckView {
             }
 
             const orgConfig = await response.json();
-            
-            if (orgConfig.printGroups && orgConfig.printGroups.length > 0) {
-                const firstOrg = orgConfig.printGroups[0];
-                if (firstOrg.inn) {
-                    this.defaultInn = firstOrg.inn;
-                    const innInput = $$(this.NAMES.innInput);
-                    if (innInput) {
-                        innInput.setValue(this.defaultInn);
-                        this._hideInnOnMobile(innInput);
-                    }
-                }
+            const printGroups = orgConfig.printGroups || [];
+            const organisations = new Map();
+
+            for (const org of printGroups) {
+                const inn = (org.inn || "").trim();
+                if (!inn)
+                    continue;
+
+                const names = organisations.get(inn) || [];
+                const name = (org.name || "").trim();
+                if (name && !names.includes(name))
+                    names.push(name);
+                organisations.set(inn, names);
+            }
+
+            this.organisationOptions = [...organisations.keys()]
+                .sort((a, b) => a.localeCompare(b))
+                .map(inn => ({
+                    id: inn,
+                    value: this._organisationLabel(inn, organisations.get(inn))
+                }));
+
+            const innInput = $$(this.NAMES.innInput);
+            if (innInput) {
+                innInput.define("options", this.organisationOptions);
+                innInput.refresh();
+            }
+
+            if (this.organisationOptions.length > 0) {
+                const selected = this.defaultInn
+                    && this.organisationOptions.some(item => item.id === this.defaultInn)
+                    ? this.defaultInn
+                    : this.organisationOptions[0].id;
+
+                this.defaultInn = selected;
+                if (innInput)
+                    innInput.setValue(selected);
+
+                this._hideInnOnMobile(innInput);
             }
         } catch (error) {
             console.warn("Ошибка при загрузке настроек организаций:", error);
         }
+    }
+
+    /**
+     * Подпись как в остатках ГИС МТ: ИНН и самое короткое название.
+     */
+    _organisationLabel(inn, names) {
+        if (!names || names.length === 0)
+            return inn;
+
+        const shortest = [...names].sort((a, b) => a.length - b.length)[0];
+        const name = shortest.length > 28 ? `${shortest.slice(0, 28)}…` : shortest;
+        const rest = names.length > 1 ? ` +${names.length - 1}` : "";
+
+        return `${inn} — ${name}${rest}`;
     }
 
     /**
@@ -101,7 +157,7 @@ class MarkCheckView {
     }
 
     /**
-     * Введённый вручную ИНН запоминается на время сеанса.
+     * Выбранный ИНН запоминается на время сеанса.
      */
     _rememberMobileInn(value) {
         const inn = (value || "").trim();
@@ -141,6 +197,7 @@ class MarkCheckView {
                         template: this.isMobile ? buildScanHintHtml() : buildMarkCardsHtml(null)
                     }
                 },
+                this._returnToSaleBlock(),
                 this._jsonBlock()
             ],
             on: {
@@ -165,17 +222,16 @@ class MarkCheckView {
 
     _inputBlock() {
         const innField = {
-            view: "text",
+            view: "richselect",
             id: this.NAMES.innInput,
             label: this.LABELS.innLabel,
             labelWidth: this.isMobile ? 140 : 180,
             placeholder: this.LABELS.innPlaceholder,
+            options: this.organisationOptions,
             value: this.defaultInn || ""
         };
 
-        // На телефоне поле прячется только после загрузки ИНН из конфигурации.
-        // Без ИНН в конфигурации его нечем заменить: проверка просила бы ввести
-        // ИНН, а ввести его было бы некуда.
+        // На телефоне поле прячется только после загрузки организаций из конфигурации.
         if (this.isMobile) {
             innField.on = {
                 onChange: (value) => this._rememberMobileInn(value),
@@ -208,6 +264,25 @@ class MarkCheckView {
                         }
                     ]
                 }
+            ]
+        };
+    }
+
+    _returnToSaleBlock() {
+        if (this.isMobile)
+            return { height: 0 };
+
+        return {
+            cols: [
+                {
+                    view: "button",
+                    id: this.NAMES.returnToSaleButton,
+                    value: this.LABELS.returnToSale,
+                    width: 180,
+                    hidden: true,
+                    click: () => this._onReturnToSale()
+                },
+                {}
             ]
         };
     }
@@ -567,7 +642,7 @@ class MarkCheckView {
         const markingCode = this._currentMark().trim();
 
         if (!inn) {
-            webix.message({ text: "Введите ИНН организации", type: "error" });
+            webix.message({ text: "Выберите организацию", type: "error" });
             return;
         }
 
@@ -578,8 +653,10 @@ class MarkCheckView {
         }
 
         this._checking = true;
+        this._lastCheckedMark = markingCode;
         this.clipboardWatcher.remember(markingCode);
         this._setCardsHtml(buildCheckingHtml());
+        this._setReturnToSaleVisible(false);
         if (!this.isMobile) {
             checkButton?.disable();
             webix.extend(form, webix.ProgressBar);
@@ -589,8 +666,9 @@ class MarkCheckView {
         try {
             const documentUrl = ServerAdres(this.apiAddress);
             const trueApiUrl = ServerAdres(this.trueApiAddress);
+            const localStatusUrl = ServerAdres(`${this.localStatusAddress}?code=${encodeURIComponent(markingCode)}`);
 
-            if (!documentUrl || !trueApiUrl) {
+            if (!documentUrl || !trueApiUrl || !localStatusUrl) {
                 throw new Error("Не настроен адрес сервера API");
             }
 
@@ -620,9 +698,17 @@ class MarkCheckView {
                 return response.json();
             });
 
-            const [documentResult, trueApiResult] = await Promise.allSettled([
+            const localStatusPromise = fetch(localStatusUrl).then(async (response) => {
+                if (!response.ok)
+                    return { available: false };
+
+                return response.json();
+            }).catch(() => ({ available: false }));
+
+            const [documentResult, trueApiResult, localStatusResult] = await Promise.allSettled([
                 documentPromise,
-                trueApiPromise
+                trueApiPromise,
+                localStatusPromise
             ]);
 
             const combined = {
@@ -634,7 +720,12 @@ class MarkCheckView {
                     : { status: "error", reason: trueApiResult.reason?.message || String(trueApiResult.reason) }
             };
 
+            const localStatus = localStatusResult.status === "fulfilled"
+                ? localStatusResult.value
+                : { available: false };
+
             this.lastResponse = combined;
+            this.lastLocalStatus = localStatus;
 
             if (documentResult.status === "rejected" && trueApiResult.status === "rejected") {
                 webix.message({
@@ -648,7 +739,7 @@ class MarkCheckView {
                 });
             }
 
-            this._displayCombinedResponse(combined);
+            this._displayCombinedResponse(combined, localStatus);
 
         } catch (error) {
             console.error("Ошибка при проверке маркировки:", error);
@@ -667,17 +758,81 @@ class MarkCheckView {
         }
     }
 
-    _displayCombinedResponse(combined) {
+    async _onReturnToSale() {
+        if (this._returning || this._checking || this.isMobile)
+            return;
+
+        const inn = ($$(this.NAMES.innInput)?.getValue() || this.defaultInn || "").trim();
+        const markingCode = this._lastCheckedMark || this._currentMark().trim();
+
+        if (!inn || !markingCode) {
+            webix.message({ text: "Нет данных для возврата в продажу", type: "error" });
+            return;
+        }
+
+        const url = ServerAdres(this.returnToSaleAddress);
+        if (!url) {
+            webix.message({ text: "Не настроен адрес сервера API", type: "error" });
+            return;
+        }
+
+        const button = $$(this.NAMES.returnToSaleButton);
+        this._returning = true;
+        button?.disable();
+
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ inn, markCode: markingCode })
+            });
+
+            if (!response.ok) {
+                const errorText = (await response.text()).trim().replace(/^"|"$/g, "");
+                throw new Error(errorText || `Ошибка сервера ${response.status}`);
+            }
+
+            this._rawMark = markingCode;
+            await this._onCheck();
+        } catch (error) {
+            console.error("Ошибка возврата марки в продажу:", error);
+            webix.message({
+                text: error.message || "Не удалось вернуть марку в продажу",
+                type: "error"
+            });
+        } finally {
+            this._returning = false;
+            button?.enable();
+        }
+    }
+
+    _displayCombinedResponse(combined, localStatus) {
         const cards = $$(this.NAMES.markCards);
         if (cards) {
-            cards.define("template", buildMarkCardsHtml(combined));
+            cards.define("template", buildMarkCardsHtml(combined, localStatus));
             cards.refresh();
         }
 
         const jsonResponse = $$(this.NAMES.jsonResponse);
         if (jsonResponse) {
-            jsonResponse.setValue(JSON.stringify(combined, null, 2));
+            jsonResponse.setValue(JSON.stringify({ ...combined, localStatus }, null, 2));
         }
+
+        this._setReturnToSaleVisible(canReturnToSale(combined, localStatus));
+    }
+
+    _setReturnToSaleVisible(visible) {
+        if (this.isMobile)
+            return;
+
+        const button = $$(this.NAMES.returnToSaleButton);
+        if (!button)
+            return;
+
+        if (visible)
+            button.show();
+        else
+            button.hide();
     }
 
     _toggleJson() {
@@ -696,6 +851,9 @@ class MarkCheckView {
     }
 
     _clearResponse() {
+        this.lastLocalStatus = null;
+        this._setReturnToSaleVisible(false);
+
         const cards = $$(this.NAMES.markCards);
         if (cards) {
             cards.define("template", this.isMobile ? buildScanHintHtml() : buildMarkCardsHtml(null));

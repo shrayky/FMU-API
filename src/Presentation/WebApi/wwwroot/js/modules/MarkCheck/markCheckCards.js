@@ -108,7 +108,31 @@ export function buildScanHintHtml() {
     return emptyHtml("Сканируйте марку");
 }
 
-export function buildMarkCardsHtml(combined) {
+/**
+ * Кнопка «Вернуть в продажу»: БД есть, разрешительный режим — «Марка продана»,
+ * в ГИС МТ INTRODUCED и markWithdraw пустой.
+ */
+export function canReturnToSale(combined, localStatus) {
+    if (!localStatus?.available)
+        return false;
+
+    if (!hasPermissiveSoldError(combined))
+        return false;
+
+    const info = extractCisInfo(combined?.trueApi);
+    if (!info)
+        return false;
+
+    if (info.status !== "INTRODUCED")
+        return false;
+
+    if (info.markWithdraw)
+        return false;
+
+    return true;
+}
+
+export function buildMarkCardsHtml(combined, localStatus) {
     if (!combined)
         return emptyHtml("Нет данных");
 
@@ -116,12 +140,15 @@ export function buildMarkCardsHtml(combined) {
     const info = extractCisInfo(combined.trueApi);
 
     const movements = movementRows(combined.trueApi);
+    const dbStatusRow = localStatus?.available
+        ? row("Статус в БД", localStatus.stateLabel || localStatus.state, localDbTone(localStatus.state))
+        : "";
 
     if (!info) {
-        if (errors.length === 0 && movements.length === 0)
+        if (errors.length === 0 && movements.length === 0 && !dbStatusRow)
             return emptyHtml("Нет данных");
 
-        return `<div class="mark-cards">${errors.map(errorHtml).join("")}${movements.join("")}</div>`;
+        return `<div class="mark-cards">${errors.map(errorHtml).join("")}${dbStatusRow}${movements.join("")}</div>`;
     }
 
     const expire = formatDate(info.expireDate || info.expirationDate);
@@ -129,7 +156,8 @@ export function buildMarkCardsHtml(combined) {
     const verified = extractVerified(combined.permissive);
     const rows = [
         row("Название", info.productName),
-        row("Статус", statusValue(info), statusTone(info)),
+        row("Статус в ГИС МТ", statusValue(info), statusTone(info)),
+        dbStatusRow,
         row("Повторные продажи", info.isMultipleSales ? "Да" : "", "warn"),
         row("Продажа не владельцем", info.markWithdraw ? "Да" : "", "warn"),
         row("Срок годности", expire, expireTone),
@@ -157,6 +185,21 @@ function extractCisInfo(trueApi) {
 
     const item = trueApi.data.find(entry => entry?.cisInfo) || trueApi.data[0];
     return item?.cisInfo || null;
+}
+
+function hasPermissiveSoldError(combined) {
+    const error = combined?.permissive?.error || "";
+    return String(error).includes("Марка продана");
+}
+
+function localDbTone(state) {
+    if (state === "sold" || state === "returned")
+        return "warn";
+
+    if (state === "stock")
+        return "ok";
+
+    return null;
 }
 
 function extractVerified(permissive) {

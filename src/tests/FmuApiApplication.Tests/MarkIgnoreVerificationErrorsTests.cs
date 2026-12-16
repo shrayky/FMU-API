@@ -6,6 +6,7 @@ using FmuApiDomain.Documents.Enums;
 using FmuApiDomain.Mark.Entities;
 using FmuApiDomain.Mark.Enums;
 using FmuApiDomain.Mark.Interfaces;
+using FmuApiDomain.Mark.Models;
 using FmuApiDomain.ProductGroups.Entities;
 using FmuApiDomain.ProductGroups.Interfaces;
 using FmuApiDomain.ProductGroups.Models;
@@ -172,6 +173,12 @@ public class MarkIgnoreVerificationErrorsTests
         public Task<DateTime?> ExpireDateFromGisMtStock(string sGtin) => Task.FromResult<DateTime?>(null);
 
         public Task<int> KegVolume(string sGtin) => Task.FromResult(0);
+
+        public Task<MarkLocalStatus> LocalStatus(string markCode) =>
+            Task.FromResult(new MarkLocalStatus { Available = true, State = markInfo.State });
+
+        public Task<Result> ReturnToSale(string inn, string markCode) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeGtinCatalogService : IGtinCatalogService

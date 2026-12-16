@@ -1,11 +1,13 @@
 // Ignore Spelling: Fmu Gtin
 
 using CSharpFunctionalExtensions;
+using FmuApiApplication.Mark.Interfaces;
 using FmuApiDomain.Configuration;
 using FmuApiDomain.Configuration.Interfaces;
 using FmuApiDomain.BeerTaps.Interfaces;
 using FmuApiDomain.GisMt;
 using FmuApiDomain.GisMt.Interfaces;
+using FmuApiDomain.GisMt.Models;
 using FmuApiDomain.Mark.Entities;
 using FmuApiDomain.Mark.Enums;
 using FmuApiDomain.Mark.Interfaces;
@@ -20,12 +22,20 @@ namespace FmuApiApplication.Mark.Services;
 
 public class MarkStateManager : IMarkStateManager
 {
+    public const string DatabaseDisabled = "База данных отключена";
+    public const string DatabaseUnavailable = "База данных недоступна в данный момент";
+    public const string SoldOnCashRegister = "Марка продана на кассе";
+    public const string NotInCirculation = "Марка не в обороте в ГИС МТ";
+    public const string CisInfoUnavailable = "Не удалось получить статус марки в ГИС МТ";
+
     private readonly ILogger<MarkStateManager> _logger;
     private readonly IMarkInformationRepository _markCrud;
     private readonly IGisMtMarkRepository _gisMtMarkRepository;
     private readonly IParametersService _parametersService;
     private readonly IApplicationState _appState;
     private readonly IBeerOnTapManager _beerOnTapManager;
+    private readonly IMarkParser _markParser;
+    private readonly IMarkCheckTrueApiService _markCheckTrueApiService;
 
     private readonly Parameters _configuration;
 
@@ -36,6 +46,8 @@ public class MarkStateManager : IMarkStateManager
         _parametersService = services.GetRequiredService<IParametersService>();
         _logger = services.GetRequiredService<ILogger<MarkStateManager>>();
         _appState = services.GetRequiredService<IApplicationState>();
+        _markParser = services.GetRequiredService<IMarkParser>();
+        _markCheckTrueApiService = services.GetRequiredService<IMarkCheckTrueApiService>();
         _configuration = _parametersService.Current();
         _beerOnTapManager = beerOnTapManager;
     }
@@ -260,4 +272,95 @@ public class MarkStateManager : IMarkStateManager
         var gisMtMark = await _gisMtMarkRepository.Get(sgtin);
         return gisMtMark?.Sold == true;
     }
+
+    public async Task<MarkLocalStatus> LocalStatus(string markCode)
+    {
+        if (!_configuration.Database.DatabaseCheckIsEnabled || !_appState.CouchDbOnline())
+        {
+            return new MarkLocalStatus
+            {
+                Available = false
+            };
+        }
+
+        var sGtin = _markParser.CalculateSGtin(_markParser.ParseCode(markCode ?? string.Empty));
+        var markInfo = await Information(sGtin);
+
+        return new MarkLocalStatus
+        {
+            Available = true,
+            State = markInfo.State,
+            StateLabel = StateLabel(markInfo.State)
+        };
+    }
+
+    public async Task<Result> ReturnToSale(string inn, string markCode)
+    {
+        if (!_configuration.Database.DatabaseCheckIsEnabled)
+            return Result.Failure(DatabaseDisabled);
+
+        if (!_appState.CouchDbOnline())
+            return Result.Failure(DatabaseUnavailable);
+
+        var code = _markParser.ParseCode(markCode ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(inn) || string.IsNullOrWhiteSpace(code))
+            return Result.Failure("ИНН и код марки обязательны");
+
+        var sGtin = _markParser.CalculateSGtin(code);
+        var existMark = await _markCrud.GetAsync(sGtin);
+
+        if (HasCashRegisterSale(existMark))
+            return Result.Failure(SoldOnCashRegister);
+
+        var cisInfoResult = await _markCheckTrueApiService.CisesInfo(inn.Trim(), [code]);
+        if (cisInfoResult.Status != MarkCheckTrueApiStatuses.Ok)
+            return Result.Failure(cisInfoResult.Reason ?? CisInfoUnavailable);
+
+        var cisInfo = cisInfoResult.Data?
+            .Select(item => item.CisInfo)
+            .FirstOrDefault(info => info != null);
+
+        if (cisInfo is null)
+            return Result.Failure(CisInfoUnavailable);
+
+        if (!IsInCirculation(cisInfo))
+            return Result.Failure(NotInCirculation);
+
+        if (string.IsNullOrEmpty(existMark.Id))
+        {
+            await SyncGisMtSoldState(sGtin, false);
+            _logger.LogInformation("Марка {Sgtin} возвращена в продажу только в остатках ГИС МТ (нет записи в БД марок)", sGtin);
+            return Result.Success();
+        }
+
+        existMark.State = MarkState.Stock;
+        existMark.TrueApiCisData.Sold = false;
+
+        await _markCrud.AddAsync(existMark);
+        await SyncGisMtSoldState(sGtin, false);
+
+        _logger.LogInformation("Марка {Sgtin} возвращена в продажу", sGtin);
+        return Result.Success();
+    }
+
+    private static bool HasCashRegisterSale(MarkEntity mark)
+    {
+        return mark.Sales.Any(sale =>
+            sale.IsSale
+            && (!string.IsNullOrWhiteSpace(sale.Pos)
+                || (!string.IsNullOrWhiteSpace(sale.CheckNumber) && sale.CheckNumber != "0")));
+    }
+
+    private static bool IsInCirculation(CisInfoData cisInfo)
+    {
+        return string.Equals(cisInfo.Status, "INTRODUCED", StringComparison.OrdinalIgnoreCase)
+            && !cisInfo.MarkWithdraw;
+    }
+
+    private static string StateLabel(string state) => state switch
+    {
+        MarkState.Sold => "Продана",
+        MarkState.Returned => "Возвращена",
+        _ => "В продаже"
+    };
 }
