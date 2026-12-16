@@ -124,8 +124,8 @@ public class MarkStateManager : IMarkStateManager
             Description = trueMarkData.Description,
             ReqId = trueMarkData.ReqId,
             ReqTimestamp = trueMarkData.ReqTimestamp,
-            Inst = trueMarkData.Inst,
-            Version = trueMarkData.Version
+            Inst = trueMarkData.Inst ?? "",
+            Version = trueMarkData.Version ?? ""
         };
 
         foreach (var markCodeData in trueMarkData.Codes)

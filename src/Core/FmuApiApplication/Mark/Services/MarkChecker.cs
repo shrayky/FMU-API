@@ -232,14 +232,15 @@ namespace FmuApiApplication.Mark.Services
                     Description = trueMarkCheckResult.Value.Description,
                     ReqId = trueMarkCheckResult.Value.ReqId,
                     ReqTimestamp = trueMarkCheckResult.Value.ReqTimestamp,
-                    Inst = trueMarkCheckResult.Value.Inst,
-                    Version = trueMarkCheckResult.Value.Version
+                    Inst = trueMarkCheckResult.Value.Inst ?? "",
+                    Version = trueMarkCheckResult.Value.Version ?? ""
                 },
             };
 
-            result.TrueMarkData.ReqId = _configuration.SaleControlConfig.SendLocalModuleInformationalInRequestId ?
-                $"{trueMarkCheckResult.Value.ReqId}&Inst={trueMarkCheckResult.Value.Inst}&Ver={trueMarkCheckResult.Value.Version}"
-                : trueMarkCheckResult.Value.ReqId;
+            result.TrueMarkData.ReqId = BuildReqIdWithLocalModuleInfo(
+                trueMarkCheckResult.Value.ReqId,
+                trueMarkCheckResult.Value.Inst,
+                trueMarkCheckResult.Value.Version);
 
             result.SetMarkInformation(markInfo);
 
@@ -290,14 +291,25 @@ namespace FmuApiApplication.Mark.Services
                     Description = trueMarkCheckResult.Value.Description,
                     ReqId = trueMarkCheckResult.Value.ReqId,
                     ReqTimestamp = trueMarkCheckResult.Value.ReqTimestamp,
-                    Inst = trueMarkCheckResult.Value.Inst,
-                    Version = trueMarkCheckResult.Value.Version
+                    Inst = trueMarkCheckResult.Value.Inst ?? "",
+                    Version = trueMarkCheckResult.Value.Version ?? ""
                 }
             };
             
             tsPiotCheck.SetMarkInformation(markInfo);
 
             return tsPiotCheck;
+        }
+
+        private string BuildReqIdWithLocalModuleInfo(string reqId, string? inst, string? version)
+        {
+            if (!_configuration.SaleControlConfig.SendLocalModuleInformationalInRequestId)
+                return reqId;
+
+            if (string.IsNullOrEmpty(inst) && string.IsNullOrEmpty(version))
+                return reqId;
+
+            return $"{reqId}&Inst={inst}&Ver={version}";
         }
     }
 }

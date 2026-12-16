@@ -10,8 +10,12 @@ public class CheckInformation
     public List<CodeDataTrueApi> Codes { get; set; } = [];
 
     [JsonPropertyName("inst")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public string? Inst { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Inst
+    {
+        get => string.IsNullOrEmpty(_inst) ? null : _inst;
+        set => _inst = value;
+    }
 
     [JsonPropertyName("isCheckedOffline")]
     public bool IsCheckedOffline => !string.IsNullOrWhiteSpace(Inst);
@@ -23,8 +27,15 @@ public class CheckInformation
     public long ReqTimestamp { get; set; } = 0;
 
     [JsonPropertyName("version")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public string Version { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Version
+    {
+        get => string.IsNullOrEmpty(_version) ? null : _version;
+        set => _version = value;
+    }
+
+    private string? _inst;
+    private string? _version;
 
     [JsonPropertyName("description")]
     public string Description { get; set; } = string.Empty;
