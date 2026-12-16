@@ -5,8 +5,6 @@ import { frontolDbValidation } from "../../../utils/validators.js";
 
 const INT32_MAX = 2147483647;
 
-// Высоты темы Webix: подпись поля с labelPosition "top" и само поле.
-// Нужны, чтобы кнопка проверки связи встала ровно в строку с полем выбора базы.
 const LABEL_ROW_HEIGHT = 26;
 const FIELD_HEIGHT = 32;
 
@@ -44,7 +42,6 @@ class ConnectedFrontolConfigurationElement {
             user: "Имя пользователя Firebird",
             password: "Пароль пользователя Firebird",
             save: "Сохранить",
-            apply: "Применить",
             close: "Закрыть",
             testConnection: "Проверить связь",
             testingConnection: "Проверка...",
@@ -200,6 +197,26 @@ class ConnectedFrontolConfigurationElement {
                 {
                     cols: [
                         {
+                            view: "button",
+                            value: this.LABELS.save,
+                            autowidth: false,
+                            width: 300,
+                            click: () => { this._applyAndSave(); $$(this.modalId).close(); }
+                        },
+                        {
+                            view: "button",
+                            value: this.LABELS.close,
+                            autowidth: false,
+                            width: 300,
+                            click: () => $$(this.modalId).close()
+                        },
+                        {}
+                    ]
+                },
+
+                {
+                    cols: [
+                        {
                             view: "richselect",
                             id: this.wareDataSourceSelectId,
                             label: this.LABELS.wareDataSource,
@@ -227,7 +244,6 @@ class ConnectedFrontolConfigurationElement {
                     ]
                 },
 
-
                 Label("lBeerTaps", this.LABELS.beerTaps),
 
                 {
@@ -240,7 +256,7 @@ class ConnectedFrontolConfigurationElement {
                                 onChange: (enabled) => this._onSyncBeerTapsChanged(enabled)
                             }
                         }),
-                        
+
                         Number(
                             this.LABELS.syncPeriod,
                             "modalSyncBeerTapsPeriodSeconds",
@@ -255,32 +271,10 @@ class ConnectedFrontolConfigurationElement {
                 },
 
                 Label("lConnections", this.LABELS.connections),
-                
+
                 toolbar,
-                
-                this._createConnectionsTable(),
-                {
-                    padding: { top: 10 },
-                    cols: [
-                        {},
 
-                        {
-                            view: "button",
-                            value: this.LABELS.apply,
-                            autowidth: false,
-                            width: 300,
-                            click: () => {this._applyAndSave(); $$(this.modalId).close();}
-                        },
-
-                        {
-                            view: "button",
-                            value: this.LABELS.close,
-                            autowidth: false,
-                            width: 300,
-                            click: () => $$(this.modalId).close()
-                        },
-                    ]
-                }
+                this._createConnectionsTable()
             ]
         };
     }
