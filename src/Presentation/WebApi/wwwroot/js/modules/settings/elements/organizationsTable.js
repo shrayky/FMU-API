@@ -1,5 +1,5 @@
 import { Label, TableToolbar, padding } from "../../../utils/ui.js";
-import { saveConfiguration } from '../../../services/ConfigurationService.js';
+import { loadParameters, saveConfiguration } from '../../../services/ConfigurationService.js';
 import { pollingManager } from '../../../services/PollingManager.js';
 import { showOrganizationForm, collectOrganizationFormData } from "./organizationForm.js";
 import { openGisMtWindow } from "./gisMtWindow.js";
@@ -70,6 +70,7 @@ class OrganizationsConfigurationElement {
         this.POLL_INTERVAL = 10000;
         this._startLocalModuleStatusPolling();
         this._startTrueApiTokenStatusPolling();
+        this._startXApiKeyStatusPolling();
     }
 
     _getStatusDisplay(organisationConfig) {
@@ -100,6 +101,8 @@ class OrganizationsConfigurationElement {
         if (config && config.organisationConfig && config.organisationConfig.printGroups) {
             this.printGroups = config.organisationConfig.printGroups.map(group => ({
                 ...group,
+                xapikey: group.xapikey ?? group.xAPIKEY ?? "",
+                xApiKeyExpired: !!(group.xApiKeyExpired ?? group.XApiKeyExpired),
                 trueApiIntegrationSettings: {
                     ...(group.trueApiIntegrationSettings ?? {}),
                     enable: !!(group.trueApiIntegrationSettings?.enable),
@@ -403,6 +406,51 @@ class OrganizationsConfigurationElement {
             this.POLL_INTERVAL,
             { autoStart: true }
         );
+    }
+
+    /**
+     * Подтягивает x-api-key и признак истечения из актуальной конфигурации службы:
+     * обмен с центром меняет их без перезагрузки экрана настроек.
+     */
+    _startXApiKeyStatusPolling() {
+        pollingManager.register(
+            "xApiKeyStatus",
+            async () => {
+                try {
+                    const config = await loadParameters();
+                    this._applyXApiKeyStates(config?.organisationConfig?.printGroups);
+                } catch (error) {
+                    console.error("Ошибка при получении статусов x-api-key:", error);
+                }
+            },
+            this.POLL_INTERVAL,
+            { autoStart: true }
+        );
+    }
+
+    _applyXApiKeyStates(groups) {
+        const table = $$("PrintGroups");
+        if (!table || !Array.isArray(groups))
+            return;
+
+        groups.forEach(group => {
+            const id = group.id;
+            if (id == null || !table.exists(id))
+                return;
+
+            const item = table.getItem(id);
+            const xapikey = group.xapikey ?? group.xAPIKEY ?? "";
+            const xApiKeyExpired = !!(group.xApiKeyExpired ?? group.XApiKeyExpired);
+
+            if ((item.xapikey ?? "") === xapikey && !!item.xApiKeyExpired === xApiKeyExpired)
+                return;
+
+            table.updateItem(id, {
+                ...item,
+                xapikey,
+                xApiKeyExpired
+            });
+        });
     }
 
     _initializeLocalModule() {

@@ -17,14 +17,10 @@ public class ParametersController : Controller
     private readonly IParametersService _parametersService;
     private readonly IApplicationState _appState;
 
-    private readonly Parameters _configuration;
-
     public ParametersController(IParametersService parametersService, IApplicationState applicationState)
     {
         _parametersService = parametersService;
         _appState = applicationState;
-
-        _configuration = _parametersService.Current();
     }
 
     [HttpGet]
@@ -32,7 +28,7 @@ public class ParametersController : Controller
     {
         WebixDataPacket packet = new()
         {
-            Content = _configuration
+            Content = _parametersService.Current()
         };
 
         return Ok(packet);

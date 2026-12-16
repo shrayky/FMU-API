@@ -138,6 +138,38 @@ function normalizeFormValues(values) {
     return values;
 }
 
+/**
+ * Признак xApiKeyExpired меняет обмен с центром; форма может держать устаревшее false.
+ * Сохраняем серверный признак, пока пользователь не сменил сам ключ.
+ */
+function preserveXApiKeyExpiredFromServer(serverConfig, formValues) {
+    const serverGroups = serverConfig?.organisationConfig?.printGroups;
+    const formGroups = formValues?.organisationConfig?.printGroups;
+    if (!Array.isArray(serverGroups) || !Array.isArray(formGroups))
+        return formValues;
+
+    const byId = new Map(serverGroups.map(group => [String(group.id), group]));
+
+    formValues.organisationConfig.printGroups = formGroups.map(group => {
+        const server = byId.get(String(group.id));
+        if (!server)
+            return { ...group, xApiKeyExpired: false };
+
+        const formKey = String(group.xapikey ?? group.xAPIKEY ?? "").trim();
+        const serverKey = String(server.xapikey ?? server.xAPIKEY ?? server.XAPIKEY ?? "").trim();
+        const keyChanged = formKey !== serverKey;
+
+        return {
+            ...group,
+            xApiKeyExpired: keyChanged
+                ? false
+                : !!(server.xApiKeyExpired ?? server.XApiKeyExpired)
+        };
+    });
+
+    return formValues;
+}
+
 /// Сохраняет форму настроек. Разделы, которых на странице нет, остаются прежними:
 /// служба заменяет конфигурацию целиком, а форма присылает только свои поля.
 export async function saveConfiguration(formId) {
@@ -148,7 +180,8 @@ export async function saveConfiguration(formId) {
 
     try {
         const config = await loadParameters();
-        return await saveValues({ ...config, ...values });
+        const merged = preserveXApiKeyExpiredFromServer(config, values);
+        return await saveValues({ ...config, ...merged });
     } finally {
         form.enable();
     }

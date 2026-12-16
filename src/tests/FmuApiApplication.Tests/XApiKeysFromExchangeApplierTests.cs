@@ -135,6 +135,38 @@ public class XApiKeysFromExchangeApplierTests
         Assert.Null(config.PrintGroupByInn("000"));
     }
 
+    [Fact]
+    public void XapiKey_по_id_для_истекшего_возвращает_пустую_строку()
+    {
+        var config = new OrganizationConfiguration
+        {
+            PrintGroups =
+            [
+                new PrintGroupData { Id = 1, XAPIKEY = "first-key", XApiKeyExpired = true },
+                new PrintGroupData { Id = 2, XAPIKEY = "second-key", XApiKeyExpired = false }
+            ]
+        };
+
+        Assert.Equal(string.Empty, config.XapiKey());
+        Assert.Equal(string.Empty, config.XapiKey(0));
+        Assert.Equal(string.Empty, config.XapiKey(1));
+        Assert.Equal("second-key", config.XapiKey(2));
+    }
+
+    [Fact]
+    public void XapiKey_по_неизвестному_id_учитывает_истекший_первой_группы()
+    {
+        var config = new OrganizationConfiguration
+        {
+            PrintGroups =
+            [
+                new PrintGroupData { Id = 1, XAPIKEY = "first-key", XApiKeyExpired = true }
+            ]
+        };
+
+        Assert.Equal(string.Empty, config.XapiKey(99));
+    }
+
     private static PrintGroupData Group(string inn, string key)
         => new()
         {

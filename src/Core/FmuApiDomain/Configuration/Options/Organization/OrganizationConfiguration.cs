@@ -40,7 +40,10 @@ public class OrganizationConfiguration
         PrintGroupData? row = PrintGroups.FirstOrDefault(x => x.Id == id);
 
         if (row == null)
-            return PrintGroups[0].XAPIKEY;
+            return XapiKey();
+
+        if (row.XApiKeyExpired)
+            return "";
 
         return row.XAPIKEY;
     }
