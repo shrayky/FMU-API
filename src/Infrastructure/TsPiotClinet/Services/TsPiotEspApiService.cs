@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using FmuApiDomain.TsPiot.Interfaces;
 using FmuApiDomain.TsPiot.Models;
 using Microsoft.Extensions.Logging;
 using Shared.Json;
@@ -7,7 +8,11 @@ using TsPiotClinet.Models;
 
 namespace TsPiotClinet.Services;
 
+/// <summary>
+/// HTTP-клиент information API ТС ПИоТ: инстансы, настройки и инициализация ЛМ.
+/// </summary>
 public class TsPiotEspApiService(ILogger<TsPiotEspApiService> logger, IHttpClientFactory httpClientFactory)
+    : ITsPiotLmInitClient
 {
     private readonly ILogger<TsPiotEspApiService> _logger = logger;
     private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
@@ -191,6 +196,107 @@ public class TsPiotEspApiService(ILogger<TsPiotEspApiService> logger, IHttpClien
         catch (Exception ex)
         {
             _logger.LogDebug("Ошибка обновления настроек инстанса {InstanceId}: {Exception}", instanceId, ex);
+            return Result.Failure("Ошибка запроса information API");
+        }
+    }
+
+    public async Task<Result<TsPiotLmConnectionSettings>> LmSettings(
+        TsPiotConnectionSettings connection,
+        string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId))
+            return Result.Failure<TsPiotLmConnectionSettings>("Не задан идентификатор инстанса");
+
+        var baseAddress = BuildInformationBaseAddress(connection);
+        if (baseAddress == null)
+            return Result.Failure<TsPiotLmConnectionSettings>("Некорректный адрес information API");
+
+        using var httpClient = CreateHttpClient(baseAddress);
+
+        try
+        {
+            var path = $"/api/v1/settings/lm/{Uri.EscapeDataString(instanceId.Trim())}";
+            var response = await httpClient.GetAsync(path);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogDebug(
+                    "Ошибка получения настроек ЛМ инстанса {InstanceId}: {StatusCode}, {Error}",
+                    instanceId,
+                    response.StatusCode,
+                    errorContent);
+                return Result.Failure<TsPiotLmConnectionSettings>("Ошибка ответа information API");
+            }
+
+            var content = await response.Content.ReadAsStringAsync();
+            var settings = await JsonHelpers.DeserializeAsync<TsPiotLmSettingsResponse>(content);
+
+            if (settings == null)
+                return Result.Failure<TsPiotLmConnectionSettings>("Пустой ответ information API");
+
+            return Result.Success(new TsPiotLmConnectionSettings(
+                settings.Address,
+                settings.Port,
+                settings.Login,
+                settings.Password));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Ошибка запроса настроек ЛМ инстанса {InstanceId}: {Exception}", instanceId, ex);
+            return Result.Failure<TsPiotLmConnectionSettings>("Ошибка запроса information API");
+        }
+    }
+
+    public async Task<Result> InitializeLm(
+        TsPiotConnectionSettings connection,
+        string instanceId,
+        TsPiotLmConnectionSettings settings)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId))
+            return Result.Failure("Не задан идентификатор инстанса");
+
+        if (!settings.IsComplete())
+            return Result.Failure("Неполные настройки подключения ЛМ ЧЗ");
+
+        var baseAddress = BuildInformationBaseAddress(connection);
+        if (baseAddress == null)
+            return Result.Failure("Некорректный адрес information API");
+
+        using var httpClient = CreateHttpClient(baseAddress);
+
+        try
+        {
+            var body = new TsPiotLmSettingsResponse
+            {
+                Address = settings.Address,
+                Port = settings.Port,
+                Login = settings.Login,
+                Password = settings.Password
+            };
+
+            var json = await JsonHelpers.SerializeAsync(body);
+            var path = $"/api/v1/settings/lm/init/{Uri.EscapeDataString(instanceId.Trim())}";
+            var response = await httpClient.PostAsync(
+                path,
+                new StringContent(json, Encoding.UTF8, "application/json"));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogDebug(
+                    "Ошибка инициализации ЛМ через ТС ПИоТ {InstanceId}: {StatusCode}, {Error}",
+                    instanceId,
+                    response.StatusCode,
+                    errorContent);
+                return Result.Failure("Ошибка ответа information API");
+            }
+
+            return Result.Success();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Ошибка запроса инициализации ЛМ через ТС ПИоТ {InstanceId}: {Exception}", instanceId, ex);
             return Result.Failure("Ошибка запроса information API");
         }
     }

@@ -18,6 +18,7 @@ public class ApplicationState : IApplicationState
     private List<OrganizationLocalModuleState> _localModules { get; set; } = [];
     private Dictionary<int, LocalModuleState> _localModuleInformation { get; set; } = [];
     private Dictionary<int, LocalModuleTsPiotCredential> _localModuleTsPiotCredentials { get; set; } = [];
+    private Dictionary<int, TsPiotLmBinding> _tsPiotLmBindings { get; set; } = [];
     private bool _withoutOnlineCheck { get; set; } = false;
     private bool _couchDbIsOnline { get; set; } = false;
     private bool _frontolDbIsOnline { get; set; } = false;
@@ -155,6 +156,38 @@ public class ApplicationState : IApplicationState
             return null;
 
         return credential;
+    }
+
+    /// <summary>
+    /// Сохраняет id экземпляра ТС ПИоТ и признак подключённого ЛМ. Пустой id очищает привязку.
+    /// </summary>
+    public void UpdateTsPiotLmBinding(int organizationId, string instanceId, bool lmConnected)
+    {
+        organizationId = OrganizationCode(organizationId);
+
+        if (string.IsNullOrWhiteSpace(instanceId))
+        {
+            _tsPiotLmBindings.Remove(organizationId);
+            return;
+        }
+
+        _tsPiotLmBindings[organizationId] = new TsPiotLmBinding(instanceId.Trim(), lmConnected);
+    }
+
+    public string? TsPiotInstanceId(int organizationId)
+    {
+        organizationId = OrganizationCode(organizationId);
+
+        return _tsPiotLmBindings.TryGetValue(organizationId, out var binding)
+            ? binding.InstanceId
+            : null;
+    }
+
+    public bool TsPiotLmConnected(int organizationId)
+    {
+        organizationId = OrganizationCode(organizationId);
+
+        return _tsPiotLmBindings.TryGetValue(organizationId, out var binding) && binding.LmConnected;
     }
 
     private static DateTime? ToUtc(DateTime? expiresAtUtc)

@@ -2,21 +2,26 @@
 using FmuApiDomain.Configuration.Interfaces;
 using FmuApiDomain.Configuration.Options.Organization;
 using FmuApiDomain.LocalModule.Enums;
+using FmuApiDomain.LocalModule.Interfaces;
 using FmuApiDomain.LocalModule.Models;
 using FmuApiDomain.State.Interfaces;
-using FmuApiDomain.TrueApiIntegration;
 using LocalModuleIntegration.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace LocalModuleIntegration.Workers;
 
+/// <summary>
+/// Опрашивает статусы ЛМ и при <c>sync_error</c> запускает автоинициализацию тем же путём, что кнопка в UI.
+/// </summary>
 public class LocalModuleStatusWorker : BackgroundService
 {
     private readonly ILogger<LocalModuleStatusWorker> _logger;
     private readonly ILocalModuleService _localModuleService;
     private readonly IParametersService _parametersService;
     private readonly IApplicationState _applicationState;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeSpan _checkInterval = TimeSpan.FromSeconds(10);
 
     /// <summary>
@@ -30,12 +35,14 @@ public class LocalModuleStatusWorker : BackgroundService
         ILogger<LocalModuleStatusWorker> logger,
         ILocalModuleService localModuleService,
         IParametersService parametersService,
-        IApplicationState applicationState)
+        IApplicationState applicationState,
+        IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _localModuleService = localModuleService;
         _parametersService = parametersService;
         _applicationState = applicationState;
+        _scopeFactory = scopeFactory;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -98,13 +105,15 @@ public class LocalModuleStatusWorker : BackgroundService
                 _applicationState.UpdateOrganizationLocalModuleStatus(organization.Id, currentStatus);
             }
 
-            // Проверяем на каждом цикле, а не только при смене статуса: автоинициализация может быть
-            // отложена на время ожидания первого ответа info ТС ПИоТ.
+            // На каждом цикле: автоинициализация может быть отложена до первого ответа info ТС ПИоТ.
             await TryAutoInitializeOnSyncError(organization, currentStatus, config);
         }
     }
 
-    private async Task TryAutoInitializeOnSyncError(PrintGroupData organization, LocalModuleStatus currentStatus, Parameters config)
+    /// <summary>
+    /// При sync_error вызывает тот же сценарий, что <c>POST /api/lm/init</c> (ПИоТ или прямой ЛМ).
+    /// </summary>
+    internal async Task TryAutoInitializeOnSyncError(PrintGroupData organization, LocalModuleStatus currentStatus, Parameters config)
     {
         if (currentStatus != LocalModuleStatus.SyncError)
             return;
@@ -112,48 +121,32 @@ public class LocalModuleStatusWorker : BackgroundService
         if (!config.ServerConfig.LocalModuleGeneral.AutoInitializeOnSyncError)
             return;
 
-        if (_applicationState.LocalModuleTsPiotCredential(organization.Id) != null)
-        {
-            _logger.LogInformation("Автоинициализация ЛМ для организации {OrganizationId} не выполняется: ЛМ инициализирован ТС ПИоТ", organization.Id);
-            return;
-        }
-
-        // При включённой интеграции с ТС ПИоТ первый опрос info идёт через 10 секунд после старта службы.
-        // Пока токен не получен и окно ожидания не истекло, неизвестно, инициализирован ли ЛМ этим ТС ПИоТ.
+        // Пока info ТС ПИоТ не получен, неизвестны версия, tspiotId и привязка ЛМ.
         if (config.ServerConfig.TsPiotEnabled && IsTsPiotStateUnknown())
         {
             _logger.LogInformation(
-                "Автоинициализация ЛМ для организации {OrganizationId} отложена: состояние токена ТС ПИоТ ещё не получено",
+                "Автоинициализация ЛМ для организации {OrganizationId} отложена: состояние ТС ПИоТ ещё не получено",
                 organization.Id);
             return;
         }
 
         _logger.LogInformation("Автоинициализация ЛМ для организации {OrganizationId} из-за статуса sync_error", organization.Id);
 
-        var credential = XApiKeyCredential.Resolve(
-            organization,
-            _applicationState.TrueApiToken(organization.INN).Token);
+        using var scope = _scopeFactory.CreateScope();
+        var initService = scope.ServiceProvider.GetRequiredService<ILocalModuleInitService>();
+        var result = await initService.Initialize(organization.Id);
 
-        if (string.IsNullOrEmpty(credential))
+        if (result.IsFailure)
         {
-            _logger.LogInformation("Автоинициализация ЛМ для организации {OrganizationId} не выполняется: нет действующего x-api-key и токена True API", organization.Id);
-            return;
+            _logger.LogInformation(
+                "Автоинициализация ЛМ для организации {OrganizationId} не выполнена: {Error}",
+                organization.Id,
+                result.Error);
         }
-
-        var initResult = await _localModuleService.InitializeAsync(organization.LocalModuleConnection, credential);
-
-        if (!initResult)
-        {
-            _logger.LogError("Автоинициализация ЛМ для организации {OrganizationId} не выполнена", organization.Id);
-            return;
-        }
-
-        _applicationState.UpdateOrganizationLocalModuleStatus(organization.Id, LocalModuleStatus.Initialization);
     }
 
     /// <summary>
-    /// Истина, пока токена ТС ПИоТ ещё нет и не истекло окно ожидания первого ответа info:
-    /// в этом окне нельзя утверждать, что ЛМ не инициализирован ТС ПИоТ.
+    /// Истина, пока не истекло окно ожидания первого ответа info ТС ПИоТ.
     /// </summary>
     private bool IsTsPiotStateUnknown()
     {

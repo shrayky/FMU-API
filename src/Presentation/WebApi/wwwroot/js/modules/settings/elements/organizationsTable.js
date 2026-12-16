@@ -110,6 +110,9 @@ class OrganizationsConfigurationElement {
                 },
                 localModuleStatus: this.LOCAL_MODULE_STATUS.NOT_CONFIGURED,
                 initializedByTsPiot: false,
+                tsPiotLmConnected: false,
+                tsPiotSupportsLmInit: false,
+                canInitialize: undefined,
                 trueApiTokenStatus: ""
             }));
         }
@@ -299,12 +302,7 @@ class OrganizationsConfigurationElement {
         const item = $$("PrintGroups").getItem(selectedId);
 
         if (initButton) {
-            const connection = item.localModuleConnection ?? {};
-            const isEnabled = connection.enable &&
-                connection.connectionAddress &&
-                connection.userName &&
-                connection.password;
-            if (isEnabled) initButton.enable();
+            if (this._canInitializeLocalModule(item)) initButton.enable();
             else initButton.disable();
         }
 
@@ -314,6 +312,40 @@ class OrganizationsConfigurationElement {
             else
                 gisMtButton.disable();
         }
+    }
+
+    /**
+     * Кнопка активна при наличии credential и пути init (ТС ПИоТ или прямой ЛМ).
+     * canInitialize с сервера — источник правды; до первого опроса — локальная оценка.
+     */
+    _canInitializeLocalModule(item) {
+        if (!item) return false;
+
+        if (typeof item.canInitialize === "boolean")
+            return item.canInitialize;
+
+        const hasCredential = this._hasInitCredential(item);
+        if (!hasCredential) return false;
+
+        if (item.tsPiotSupportsLmInit && item.tsPiotLmConnected)
+            return true;
+
+        const connection = item.localModuleConnection ?? {};
+        const directReady = connection.enable &&
+            connection.connectionAddress &&
+            connection.userName &&
+            connection.password;
+
+        return directReady && !item.initializedByTsPiot;
+    }
+
+    _hasInitCredential(item) {
+        const key = (item.xapikey ?? "").trim();
+        if (!item.xApiKeyExpired && key.length > 0)
+            return true;
+
+        const tokenStatus = item.trueApiTokenStatus ?? "";
+        return !!tokenStatus && tokenStatus !== this.LABELS.tokenNotLoaded;
     }
 
     _openGisMtWindow() {
@@ -358,23 +390,29 @@ class OrganizationsConfigurationElement {
 
     /**
      * Обновляет строки таблицы из ответа GET /api/lm/state:
-     * [{ organization, status, initializedByTsPiot }, ...], где status — числовой код LOCAL_MODULE_STATUS.
+     * status — числовой код LOCAL_MODULE_STATUS; canInitialize — доступность кнопки init.
      */
     _applyLocalModuleStates(states) {
         const table = $$("PrintGroups");
         if (!table || !Array.isArray(states)) return;
 
-        states.forEach(({ organization, status, initializedByTsPiot }) => {
+        states.forEach(state => {
+            const organization = state.organization;
             if (!table.exists(organization)) return;
 
             const item = table.getItem(organization);
 
             table.updateItem(organization, {
                 ...item,
-                localModuleStatus: Number.isInteger(status) ? status : this.LOCAL_MODULE_STATUS.UNKNOWN,
-                initializedByTsPiot: !!initializedByTsPiot
+                localModuleStatus: Number.isInteger(state.status) ? state.status : this.LOCAL_MODULE_STATUS.UNKNOWN,
+                initializedByTsPiot: !!state.initializedByTsPiot,
+                tsPiotLmConnected: !!state.tsPiotLmConnected,
+                tsPiotSupportsLmInit: !!state.tsPiotSupportsLmInit,
+                canInitialize: !!state.canInitialize
             });
         });
+
+        this._updateInitButtonState();
     }
 
     _startTrueApiTokenStatusPolling() {
@@ -399,6 +437,8 @@ class OrganizationsConfigurationElement {
                             trueApiTokenStatus: status
                         });
                     });
+
+                    this._updateInitButtonState();
                 } catch (error) {
                     console.error("Ошибка при получении статусов токенов True API:", error);
                 }
@@ -451,6 +491,8 @@ class OrganizationsConfigurationElement {
                 xApiKeyExpired
             });
         });
+
+        this._updateInitButtonState();
     }
 
     _initializeLocalModule() {
@@ -466,10 +508,11 @@ class OrganizationsConfigurationElement {
         const table = $$("PrintGroups");
         const item = table.getItem(selectedId);
 
-        if (!item.localModuleConnection?.enable)
+        if (!this._canInitializeLocalModule(item))
             return;
 
-        if (item.initializedByTsPiot) {
+        // Через ТС ПИоТ повторная инициализация допускается даже при токене ПИоТ.
+        if (item.initializedByTsPiot && !(item.tsPiotSupportsLmInit && item.tsPiotLmConnected)) {
             webix.message({
                 text: `Локальный модуль организации "${item.name}" инициализирован ТС ПИоТ, инициализация не требуется`,
                 type: "info"
@@ -478,7 +521,8 @@ class OrganizationsConfigurationElement {
         }
 
         if (item.localModuleStatus === this.LOCAL_MODULE_STATUS.NOT_CONFIGURED
-            || item.localModuleStatus === this.LOCAL_MODULE_STATUS.SYNC_ERROR) {
+            || item.localModuleStatus === this.LOCAL_MODULE_STATUS.SYNC_ERROR
+            || (item.tsPiotSupportsLmInit && item.tsPiotLmConnected)) {
             this._startInitialization(selectedId);
             return;
         }

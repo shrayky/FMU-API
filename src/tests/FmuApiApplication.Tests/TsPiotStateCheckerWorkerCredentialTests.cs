@@ -122,6 +122,32 @@ public class TsPiotStateCheckerWorkerCredentialTests
         Assert.Equal("9999078900012345", answer.KktInfo!.FnSerialNumber);
     }
 
+    [Fact]
+    public void Разобранный_ответ_с_ip_и_port_сохраняет_привязку_ЛМ()
+    {
+        var state = new ApplicationState();
+        var worker = Worker(state);
+
+        worker.ApplyTsPiotInfoAnswer(PrintGroup(), isAnswered: true, KktInfo(
+            """{"tspiotId":"kkt-1","fnSerial":"9999078900012345","lm":{"ip":"127.0.0.1","port":50063,"token":""}}"""));
+
+        Assert.Equal("kkt-1", state.TsPiotInstanceId(1));
+        Assert.True(state.TsPiotLmConnected(1));
+    }
+
+    [Fact]
+    public void Разобранный_ответ_без_ip_снимает_подключение_ЛМ()
+    {
+        var state = new ApplicationState();
+        state.UpdateTsPiotLmBinding(1, "kkt-1", lmConnected: true);
+        var worker = Worker(state);
+
+        worker.ApplyTsPiotInfoAnswer(PrintGroup(), isAnswered: true, KktInfo(InfoWithoutToken));
+
+        Assert.Equal("1", state.TsPiotInstanceId(1));
+        Assert.False(state.TsPiotLmConnected(1));
+    }
+
     private static TsPiotKktInfo KktInfo(string json)
     {
         return JsonHelpers.DeserializeAsync<TsPiotKktInfo>(json).AsTask().GetAwaiter().GetResult()!;

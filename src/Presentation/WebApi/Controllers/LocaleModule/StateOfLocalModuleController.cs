@@ -1,4 +1,5 @@
-﻿using FmuApiDomain.Configuration;
+﻿using FmuApiApplication.LocalModule;
+using FmuApiDomain.Configuration;
 using FmuApiDomain.Configuration.Interfaces;
 using FmuApiDomain.Configuration.Options.Organization;
 using FmuApiDomain.LocalModule.Models;
@@ -44,7 +45,10 @@ public class StateOfLocalModuleController : ControllerBase
             {
                 Organization = organization.Id,
                 Status = _applicationState.OrganizationLocalModuleStatus(organization.Id),
-                InitializedByTsPiot = _applicationState.LocalModuleTsPiotCredential(organization.Id) != null
+                InitializedByTsPiot = _applicationState.LocalModuleTsPiotCredential(organization.Id) != null,
+                TsPiotLmConnected = _applicationState.TsPiotLmConnected(organization.Id),
+                TsPiotSupportsLmInit = LocalModuleInitAvailability.TsPiotSupportsLmInit(_applicationState, organization),
+                CanInitialize = LocalModuleInitAvailability.CanInitialize(_applicationState, organization)
             };
 
             states.Add(lmStateInformation);

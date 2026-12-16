@@ -194,6 +194,7 @@ namespace TsPiotClinet.Workers
             }
 
             SaveTsPiotCredential(printGroup, kktInfo);
+            SaveTsPiotLmBinding(printGroup, kktInfo);
         }
 
         /// <summary>
@@ -220,6 +221,20 @@ namespace TsPiotClinet.Workers
                 kktInfo!.FnSerialNumber);
 
             _logger.LogInformation("Получен токен ТС ПИоТ для организации {OrganizationId}", printGroup.Id);
+        }
+
+        /// <summary>
+        /// Сохраняет <c>tspiotId</c> и признак привязки ЛМ (непустые <c>lm.ip</c> и <c>lm.port</c>).
+        /// </summary>
+        private void SaveTsPiotLmBinding(PrintGroupData printGroup, TsPiotKktInfo? kktInfo)
+        {
+            var instanceId = kktInfo?.Id ?? string.Empty;
+            var localModule = kktInfo?.LocalModeStatus;
+            var lmConnected = localModule != null
+                && !string.IsNullOrWhiteSpace(localModule.Ip)
+                && localModule.Port > 0;
+
+            _applicationState.UpdateTsPiotLmBinding(printGroup.Id, instanceId, lmConnected);
         }
 
         /// <summary>
