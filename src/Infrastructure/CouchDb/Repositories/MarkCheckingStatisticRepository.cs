@@ -144,6 +144,34 @@ public class MarkCheckingStatisticRepository(
         return ToStatistics(queryResult.Value);
     }
 
+    public async Task<List<StatisticEntity>> ChecksBetween(DateTime fromDate, DateTime toDate)
+    {
+        if (_context == null)
+            return [];
+
+        if (!_appState.CouchDbOnline())
+            return [];
+
+        var mangoQuery = new
+        {
+            selector = new Dictionary<string, object>
+            {
+                ["data.checkDate"] = new Dictionary<string, object>
+                {
+                    ["$gte"] = fromDate,
+                    ["$lte"] = toDate
+                }
+            },
+            limit = await QueryLimitAsync()
+        };
+
+        var queryResult = await ExecuteMangoQueryAsync(mangoQuery);
+        if (queryResult.IsFailure)
+            return [];
+
+        return queryResult.Value;
+    }
+
     public async Task<MarkCheckStatistics> CheckStatisticsByDay(DateTime checkDate)
     {
         return await CheckStatisticsByDay(ToCheckDay(checkDate));

@@ -405,6 +405,7 @@ public class SimpleParametersService : IParametersService
             settings.GisMtProductMappings = newSettings.GisMtProductMappings;
 
         CentralSaleControlApply.ApplyCheckMarkingRequiredByEan(settings, newSettings);
+        CentralSaleControlApply.ApplyRecheckRequestedMarks(settings, newSettings);
 
         await SaveConfigurationAsync(settings);
 

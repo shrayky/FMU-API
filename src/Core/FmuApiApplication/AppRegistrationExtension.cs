@@ -1,6 +1,7 @@
 using FmuApiApplication.BeerTaps.Workers;
 using FmuApiApplication.Documents.Workers;
 using FmuApiApplication.Connectivity;
+using FmuApiApplication.Mark.Workers;
 using FmuApiApplication.Statistics.Workers;
 using FmuApiDomain.Attributes;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public class AppRegistrationExtension
 
         services.AddHostedService<BeerTapsSynchronizationWorker>();
         services.AddHostedService<OfflineDocumentFlushWorker>();
+        services.AddHostedService<RequestedMarksStatusRecheckWorker>();
         services.AddInternetConnectionCheck();
     }
 }

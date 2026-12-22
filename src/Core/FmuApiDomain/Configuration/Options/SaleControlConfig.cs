@@ -20,6 +20,10 @@ public class SaleControlConfig
 
     public bool CheckMarkingRequiredByEan { get; set; } = true;
 
+    public bool RecheckRequestedMarksEnabled { get; set; } = false;
+
+    public TimeOnly RecheckRequestedMarksTime { get; set; } = new(10, 0);
+
     public MarkCheckResultSave MarkCheckResultSave { get; set; } = new();
 
     [Obsolete]

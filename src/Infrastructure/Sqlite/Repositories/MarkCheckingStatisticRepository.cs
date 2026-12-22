@@ -103,6 +103,31 @@ public class MarkCheckingStatisticRepository(
         return ToStatistics(rows);
     }
 
+    public async Task<List<StatisticEntity>> ChecksBetween(DateTime fromDate, DateTime toDate)
+    {
+        if (!IsOnline())
+            return [];
+
+        var rows = await ExecuteSafetyDbOperation(
+            async () => await _rows
+                .Where(row => row.CheckDate >= fromDate && row.CheckDate <= toDate)
+                .OrderByDescending(row => row.CheckDate)
+                .ThenBy(row => row.Id)
+                .Take(QueryLimit())
+                .ToListAsync(),
+            "ChecksBetween",
+            (List<MarkCheckingStatisticRow>?)null);
+
+        if (rows == null)
+            return [];
+
+        return rows
+            .Select(DeserializeStatistic)
+            .Where(entity => entity != null)
+            .Select(entity => entity!)
+            .ToList();
+    }
+
     public async Task<MarkCheckStatistics> CheckStatisticsByDay(DateTime checkDate)
     {
         return await CheckStatisticsByDay(ToCheckDay(checkDate));

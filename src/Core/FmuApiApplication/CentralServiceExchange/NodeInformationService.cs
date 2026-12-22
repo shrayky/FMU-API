@@ -121,6 +121,8 @@ public class NodeInformationService(IParametersService parametersService, ICdnSe
                 ResetSoldStatusForReturn = settings.SaleControlConfig.ResetSoldStatusForReturn,
                 UseBeUseBeerTaps = settings.SaleControlConfig.UseBeerTaps,
                 CheckMarkingRequiredByEan = settings.SaleControlConfig.CheckMarkingRequiredByEan,
+                RecheckRequestedMarksEnabled = settings.SaleControlConfig.RecheckRequestedMarksEnabled,
+                RecheckRequestedMarksTime = settings.SaleControlConfig.RecheckRequestedMarksTime,
 
             },
             Organizations = fmuApiOrganizations,

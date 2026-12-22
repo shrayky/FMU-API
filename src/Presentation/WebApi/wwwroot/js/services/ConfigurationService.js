@@ -135,6 +135,15 @@ function normalizeFormValues(values) {
         gisMtSettings.stockLoadTime = `${hours}:${minutes}:${seconds}`;
     }
 
+    const saleControlConfig = values?.saleControlConfig;
+    if (saleControlConfig?.recheckRequestedMarksTime instanceof Date) {
+        const date = saleControlConfig.recheckRequestedMarksTime;
+        const hours = date.getHours().toString().padStart(2, "0");
+        const minutes = date.getMinutes().toString().padStart(2, "0");
+        const seconds = date.getSeconds().toString().padStart(2, "0");
+        saleControlConfig.recheckRequestedMarksTime = `${hours}:${minutes}:${seconds}`;
+    }
+
     return values;
 }
 

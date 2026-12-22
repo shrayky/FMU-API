@@ -1,4 +1,5 @@
-import { Label, Text, Number, padding, CheckBox } from "../../../utils/ui.js";
+import { Label, Text, Number, padding, CheckBox, TimePicker } from "../../../utils/ui.js";
+import { parseTime } from "../../../utils/time.js";
 import { windowsPathValidation } from "../../../utils/validators.js";
 
 class SaleControllsConfigurationElement {
@@ -22,11 +23,15 @@ class SaleControllsConfigurationElement {
             markCheckResultSaveEnable: "Сохранять результаты проверки марки в файлы",
             markCheckResultSaveDirectory: "Каталог для сохранения файлов",
             markCheckResultSaveFileLifespanHours: "Время жизни файлов (часов)",
+            recheckRequestedMarksEnabled: "Повторно проверять статус марок, запрошенных за последние 24 часа",
+            recheckRequestedMarksTime: "Время проверки",
         };
     }
 
     loadConfig(config) {
         this.checkMarkingRequiredByEan = true;
+        this.recheckRequestedMarksEnabled = false;
+        this.recheckRequestedMarksTime = parseTime("10:00:00");
 
         if (config?.saleControlConfig) {
             this.banSalesReturnedWares = config.saleControlConfig.banSalesReturnedWares;
@@ -38,6 +43,8 @@ class SaleControllsConfigurationElement {
             this.resetSoldStatusForReturn = config.saleControlConfig.resetSoldStatusForReturn;
             this.useBeerTaps = config.saleControlConfig.useBeerTaps;
             this.checkMarkingRequiredByEan = config.saleControlConfig.checkMarkingRequiredByEan ?? true;
+            this.recheckRequestedMarksEnabled = config.saleControlConfig.recheckRequestedMarksEnabled ?? false;
+            this.recheckRequestedMarksTime = parseTime(config.saleControlConfig.recheckRequestedMarksTime || "10:00:00");
 
             const markCheckResultSave = config.saleControlConfig.markCheckResultSave ?? {};
             this.markCheckResultSaveEnable = markCheckResultSave.enable ?? false;
@@ -108,6 +115,39 @@ class SaleControllsConfigurationElement {
                                 this.markCheckResultSaveFileLifespanHours
                             ),
                         ],
+                    },
+
+                    {
+                        cols: [
+                            CheckBox(this.LABELS.recheckRequestedMarksEnabled, "saleControlConfig.recheckRequestedMarksEnabled", {
+                                value: this.recheckRequestedMarksEnabled,
+                                gravity: 1,
+                                on: {
+                                    onChange: (enabled) => {
+                                        const time = $$("saleControlConfig.recheckRequestedMarksTime");
+
+                                        if (!time)
+                                            return;
+
+                                        if (enabled)
+                                            time.enable();
+                                        else
+                                            time.disable();
+                                    }
+                                }
+                            }),
+                            TimePicker(
+                                this.LABELS.recheckRequestedMarksTime,
+                                "saleControlConfig.recheckRequestedMarksTime",
+                                this.recheckRequestedMarksTime,
+                                {
+                                    labelPosition: "left",
+                                    labelWidth: 120,
+                                    width: 230,
+                                    disabled: !this.recheckRequestedMarksEnabled
+                                }
+                            )
+                        ]
                     }
                 ]
             }

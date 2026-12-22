@@ -61,10 +61,59 @@ public class CentralSaleControlApplyTests
         Assert.False(settings.SaleControlConfig.CheckMarkingRequiredByEan);
     }
 
+    [Fact]
+    public void Пакет_включает_повторную_проверку_и_ставит_время()
+    {
+        var settings = LocalRecheck(false, new TimeOnly(10, 0));
+        var packet = Deserialize("""{ "SalesControl": { "recheckRequestedMarksEnabled": true, "recheckRequestedMarksTime": "11:30:00" } }""");
+
+        CentralSaleControlApply.ApplyRecheckRequestedMarks(settings, packet);
+
+        Assert.True(settings.SaleControlConfig.RecheckRequestedMarksEnabled);
+        Assert.Equal(new TimeOnly(11, 30), settings.SaleControlConfig.RecheckRequestedMarksTime);
+    }
+
+    [Fact]
+    public void Пакет_выключает_повторную_проверку()
+    {
+        var settings = LocalRecheck(true, new TimeOnly(10, 0));
+        var packet = Deserialize("""{ "SalesControl": { "recheckRequestedMarksEnabled": false } }""");
+
+        CentralSaleControlApply.ApplyRecheckRequestedMarks(settings, packet);
+
+        Assert.False(settings.SaleControlConfig.RecheckRequestedMarksEnabled);
+        Assert.Equal(new TimeOnly(10, 0), settings.SaleControlConfig.RecheckRequestedMarksTime);
+    }
+
+    [Fact]
+    public void Пакет_без_полей_повторной_проверки_не_меняет_локальные_значения()
+    {
+        var settings = LocalRecheck(true, new TimeOnly(9, 15));
+        var packet = Deserialize("""{ "SalesControl": { "useBeerTaps": true } }""");
+
+        Assert.Null(packet.SaleControl.RecheckRequestedMarksEnabled);
+        Assert.Null(packet.SaleControl.RecheckRequestedMarksTime);
+
+        CentralSaleControlApply.ApplyRecheckRequestedMarks(settings, packet);
+
+        Assert.True(settings.SaleControlConfig.RecheckRequestedMarksEnabled);
+        Assert.Equal(new TimeOnly(9, 15), settings.SaleControlConfig.RecheckRequestedMarksTime);
+    }
+
     private static Parameters Local(bool checkMarkingRequiredByEan)
         => new()
         {
             SaleControlConfig = new SaleControlConfig { CheckMarkingRequiredByEan = checkMarkingRequiredByEan }
+        };
+
+    private static Parameters LocalRecheck(bool enabled, TimeOnly time)
+        => new()
+        {
+            SaleControlConfig = new SaleControlConfig
+            {
+                RecheckRequestedMarksEnabled = enabled,
+                RecheckRequestedMarksTime = time
+            }
         };
 
     private static FmuApiSetting Deserialize(string json)

@@ -13,6 +13,8 @@ public interface ICheckStatisticRepository
     Task<Dictionary<string, LastMarkCheck>> LastChecks(IReadOnlyList<string> sgtins);
     
     Task<MarkCheckStatistics> CheckStatisticsByDays(DateTime fromDate, DateTime toDate);
+
+    Task<List<StatisticEntity>> ChecksBetween(DateTime fromDate, DateTime toDate);
     
     Task<MarkCheckStatistics> CheckStatisticsByDay(long day);
     

@@ -143,4 +143,10 @@ public record SaleControl
 
     [JsonPropertyName("checkMarkingRequiredByEan")]
     public bool? CheckMarkingRequiredByEan { get; init; }
+
+    [JsonPropertyName("recheckRequestedMarksEnabled")]
+    public bool? RecheckRequestedMarksEnabled { get; init; }
+
+    [JsonPropertyName("recheckRequestedMarksTime")]
+    public TimeOnly? RecheckRequestedMarksTime { get; init; }
 }
