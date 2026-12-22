@@ -120,6 +120,7 @@ public class NodeInformationService(IParametersService parametersService, ICdnSe
                 SendLocalModuleInformationalInRequestId = settings.SaleControlConfig.SendLocalModuleInformationalInRequestId,
                 ResetSoldStatusForReturn = settings.SaleControlConfig.ResetSoldStatusForReturn,
                 UseBeUseBeerTaps = settings.SaleControlConfig.UseBeerTaps,
+                CheckMarkingRequiredByEan = settings.SaleControlConfig.CheckMarkingRequiredByEan,
 
             },
             Organizations = fmuApiOrganizations,

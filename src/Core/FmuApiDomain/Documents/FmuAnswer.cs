@@ -17,6 +17,15 @@ public class FmuAnswer
 
     public List<string> Marking_codes { get; set; } = [];
 
+    [JsonPropertyName("eans")]
+    public List<TsPiotEanItem> Eans { get; set; } = [];
+
+    [JsonPropertyName("organisations")]
+    public List<object> Organisations { get; set; } = [];
+
+    [JsonPropertyName("ean_response")]
+    public TsPiotEanCheckResponse EanResponse { get; set; } = new();
+
     [JsonPropertyName("truemark_response")]
     [JsonConverter(typeof(CheckMarksDataTrueApiJsonConverter))]
     public CheckMarksDataTrueApi Truemark_response { get; set; } = new();

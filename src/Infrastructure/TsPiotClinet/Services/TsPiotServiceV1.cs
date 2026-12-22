@@ -111,4 +111,8 @@ public class TsPiotServiceV1 : ITsPiotService
             return Result.Failure<CheckMarksDataTrueApi>(ex.Message);
         }
     }
+
+    public Task<Result<TsPiotEanCheckResponse>> CheckEan(string ean, TsPiotConnectionSettings connectionSettings)
+        => Task.FromResult(Result.Failure<TsPiotEanCheckResponse>(
+            "Протокол ТС ПИоТ v1 не поддерживает проверку EAN"));
 }

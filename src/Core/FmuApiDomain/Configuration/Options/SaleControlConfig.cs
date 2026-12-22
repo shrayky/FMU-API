@@ -18,6 +18,8 @@ public class SaleControlConfig
 
     public bool UseBeerTaps { get; set; } = false;
 
+    public bool CheckMarkingRequiredByEan { get; set; } = true;
+
     public MarkCheckResultSave MarkCheckResultSave { get; set; } = new();
 
     [Obsolete]

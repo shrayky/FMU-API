@@ -107,4 +107,13 @@ public class TsPiotServiceV3 : ITsPiotService
             return Result.Failure<CheckMarksDataTrueApi>(ex.Message);
         }
     }
+
+    public Task<Result<TsPiotEanCheckResponse>> CheckEan(string ean, TsPiotConnectionSettings connectionSettings)
+        => TsPiotEanCheckClient.Check(
+            _httpClientFactory,
+            _applicationState,
+            _logger,
+            CheckAddress,
+            TsPiotEanCheckClient.V3Request(ean),
+            connectionSettings);
 }

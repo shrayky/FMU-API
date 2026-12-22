@@ -1,14 +1,18 @@
 namespace FmuApiDomain.TsPiot;
 
 /// <summary>
-/// Сравнение версии модуля ТС ПИоТ с порогом поддержки init ЛМ.
+/// Сравнение версии модуля ТС ПИоТ с порогами init ЛМ и проверки EAN.
 /// </summary>
 public static class TsPiotModuleVersion
 {
     public const string MinLmInitVersion = "1.6.4.3";
+    public const string MinEanCheckVersion = "1.7.0.3";
 
     public static bool SupportsLmInit(string? version)
         => IsAtLeast(version, MinLmInitVersion);
+
+    public static bool SupportsEanCheck(string? version)
+        => IsAtLeast(version, MinEanCheckVersion);
 
     public static bool IsAtLeast(string? version, string minimum)
     {

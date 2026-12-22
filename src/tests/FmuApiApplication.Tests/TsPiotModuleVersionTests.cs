@@ -23,4 +23,18 @@ public class TsPiotModuleVersionTests
     {
         Assert.Equal(expected, TsPiotModuleVersion.SupportsLmInit(version));
     }
+
+    [Theory]
+    [InlineData("1.7.0.3", true)]
+    [InlineData("1.7.0.4", true)]
+    [InlineData("1.7.1.0", true)]
+    [InlineData("2.0.0.0", true)]
+    [InlineData("1.7.0.2", false)]
+    [InlineData("1.6.4.3", false)]
+    [InlineData("", false)]
+    [InlineData("-", false)]
+    public void SupportsEanCheck_порог_проверки_EAN(string version, bool expected)
+    {
+        Assert.Equal(expected, TsPiotModuleVersion.SupportsEanCheck(version));
+    }
 }

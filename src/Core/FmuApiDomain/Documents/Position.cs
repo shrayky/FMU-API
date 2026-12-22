@@ -34,6 +34,10 @@ namespace FmuApiDomain.Documents
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int ItemType { get; set; } = 0;
 
+        [JsonPropertyName("ean")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public string Ean { get; set; } = string.Empty;
+
         [JsonPropertyName("esm")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public TsPiotConnectionSettings TsPiot { get; set; } = new();

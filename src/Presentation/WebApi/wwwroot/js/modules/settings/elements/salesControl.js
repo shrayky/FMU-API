@@ -8,6 +8,7 @@ class SaleControllsConfigurationElement {
         this.MARK_CHECK_RESULT_SAVE_ID = "markCheckResultSaveSettings";
         this.LABELS = {
             title: "Контроль при продаже товаров",
+            checkMarkingRequiredByEan: "Проверять обязательность маркировки по EAN",
             banSalesReturnedWares: "Блокировать продажу возвращенных товаров",
             ignoreVerificationErrorForTrueApiGroups: "Коды групп товаров игнорирующик проверку статусов кода маркировки в Честном Знаке",
             checkIsOwnerField: "Проверять владельца марки средствами fmu-api",
@@ -25,6 +26,8 @@ class SaleControllsConfigurationElement {
     }
 
     loadConfig(config) {
+        this.checkMarkingRequiredByEan = true;
+
         if (config?.saleControlConfig) {
             this.banSalesReturnedWares = config.saleControlConfig.banSalesReturnedWares;
             this.ignoreVerificationErrorForTrueApiGroups = config.saleControlConfig.ignoreVerificationErrorForTrueApiGroups;
@@ -34,6 +37,7 @@ class SaleControllsConfigurationElement {
             this.sendLocalModuleInformationalInRequestId = config.saleControlConfig.sendLocalModuleInformationalInRequestId;
             this.resetSoldStatusForReturn = config.saleControlConfig.resetSoldStatusForReturn;
             this.useBeerTaps = config.saleControlConfig.useBeerTaps;
+            this.checkMarkingRequiredByEan = config.saleControlConfig.checkMarkingRequiredByEan ?? true;
 
             const markCheckResultSave = config.saleControlConfig.markCheckResultSave ?? {};
             this.markCheckResultSaveEnable = markCheckResultSave.enable ?? false;
@@ -56,6 +60,7 @@ class SaleControllsConfigurationElement {
                 padding: padding,
                 rows: [
 
+                    CheckBox(this.LABELS.checkMarkingRequiredByEan, "saleControlConfig.checkMarkingRequiredByEan", {value: this.checkMarkingRequiredByEan}),
                     CheckBox(this.LABELS.banSalesReturnedWares, "saleControlConfig.banSalesReturnedWares", {value: this.banSalesReturnedWares}),
                     Text(this.LABELS.ignoreVerificationErrorForTrueApiGroups, "saleControlConfig.ignoreVerificationErrorForTrueApiGroups", this.ignoreVerificationErrorForTrueApiGroups),
                     CheckBox(this.LABELS.checkIsOwnerField, "saleControlConfig.checkIsOwnerField", {value: this.checkIsOwnerField}),

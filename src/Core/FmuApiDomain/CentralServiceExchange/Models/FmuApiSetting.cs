@@ -140,4 +140,7 @@ public record SaleControl
 
     [JsonPropertyName("useBeerTaps")]
     public bool UseBeUseBeerTaps { get; init; }
+
+    [JsonPropertyName("checkMarkingRequiredByEan")]
+    public bool? CheckMarkingRequiredByEan { get; init; }
 }

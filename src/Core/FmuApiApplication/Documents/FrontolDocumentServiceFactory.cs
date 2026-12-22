@@ -35,6 +35,9 @@ namespace FmuApiApplication.Documents
             var parametersService = _serviceProvider.GetRequiredService<IParametersService>();
             var settings = parametersService.Current();
             
+            if (document.IsEanCheck())
+                return CheckEanDocument.Create(document, _serviceProvider);
+
             if (document.Mark == string.Empty)
                 return CheckFrontolDocumentWithMarks.Create(document, _serviceProvider);
 

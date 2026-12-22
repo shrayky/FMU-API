@@ -5,6 +5,7 @@ using FmuApiDomain.Configuration.Interfaces;
 using FmuApiDomain.Configuration.Options;
 using FmuApiDomain.Constants;
 using FmuApiDomain.TrueApi.MarkData;
+using FmuApiDomain.CentralServiceExchange;
 using FmuApiDomain.CentralServiceExchange.Models;
 using FmuApiDomain.State.Interfaces;
 using Microsoft.Extensions.Caching.Memory;
@@ -402,6 +403,8 @@ public class SimpleParametersService : IParametersService
 
         if (newSettings.GisMtProductMappings.Count > 0)
             settings.GisMtProductMappings = newSettings.GisMtProductMappings;
+
+        CentralSaleControlApply.ApplyCheckMarkingRequiredByEan(settings, newSettings);
 
         await SaveConfigurationAsync(settings);
 

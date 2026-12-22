@@ -35,6 +35,51 @@ public class RequestDocument
     [JsonIgnore]
     public string Mark => ExtractMark();
 
+    public bool IsEanCheck()
+    {
+        if (MarksCount() > 0)
+            return false;
+
+        foreach (var position in Positions)
+        {
+            if (!string.IsNullOrWhiteSpace(position.Ean))
+                return true;
+        }
+
+        return false;
+    }
+
+    public string DecodedEan()
+    {
+        foreach (var position in Positions)
+        {
+            if (string.IsNullOrWhiteSpace(position.Ean))
+                continue;
+
+            return DecodeEan(position.Ean);
+        }
+
+        return string.Empty;
+    }
+
+    public List<string> DecodedEans()
+    {
+        List<string> eans = [];
+
+        foreach (var position in Positions)
+        {
+            if (string.IsNullOrWhiteSpace(position.Ean))
+                continue;
+
+            eans.Add(DecodeEan(position.Ean));
+        }
+
+        return eans;
+    }
+
+    private static string DecodeEan(string eanBase64)
+        => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(eanBase64));
+
     public Dictionary<string, string> MarkDictionary()
     {
         Dictionary<string, string> mark = [];
